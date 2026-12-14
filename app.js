@@ -52,6 +52,7 @@
     if (id !== 'game') PRE = null;
     $$('.screen').forEach(s => s.classList.toggle('is-active', s.id === id));
     if (window.Music) musicScreen(id) ? window.Music.start() : window.Music.stop();
+    paintMusicBtn();          // il dit "ici", donc il change avec l'ecran
   }
   const openOverlay = id => $('#' + id).classList.add('is-active');
   const closeOverlay = id => $('#' + id).classList.remove('is-active');
@@ -77,7 +78,12 @@
     shape:   { values: ['square', 'round'], def: 'square' },
     pawn:    { values: ['token', 'solid', 'ring', 'block'], def: 'token' },
     board:   { values: ['cells', 'checker', 'flat', 'bare'], def: 'cells' },
-    sound:   { values: ['on', 'off'], def: 'on' },
+    // Le son se reglait d'un seul interrupteur, ce qui obligeait a tout couper pour faire taire
+    // la musique. Les deux sont independants: les effets disent ce que le jeu fait (un mur qui se
+    // pose, un pion qui bouge) et la musique ne dit rien -- on ne les coupe pas pour les memes
+    // raisons, ni aux memes moments.
+    sfx:     { values: ['on', 'off'], def: 'on' },
+    music:   { values: ['on', 'off'], def: 'on' },
     // Music under a board was deliberately left out: you are reading a position, and a bed of
     // pads under that is noise. It stays out by default for exactly that reason -- but it is a
     // taste, not a fact, so it is now a switch you can reach from the board itself.
@@ -97,6 +103,13 @@
     if (raw) for (const [k, a] of Object.entries(LOOK_AXES)) {
       if (a.values.includes(raw[k])) out[k] = raw[k];
     }
+    // L'unique reglage `sound` a ete coupe en deux. Quelqu'un qui avait tout coupe doit retrouver
+    // le silence, pas la moitie du son: l'ancienne valeur decide des deux tant que les nouvelles
+    // n'ont pas ete touchees.
+    if (raw && raw.sound === 'off') {
+      if (!LOOK_AXES.sfx.values.includes(raw.sfx)) out.sfx = 'off';
+      if (!LOOK_AXES.music.values.includes(raw.music)) out.music = 'off';
+    }
     return out;
   }
   const saveLook = () => { try { localStorage.setItem(LOOK_KEY, JSON.stringify(LOOK)); } catch { /* ignore */ } };
@@ -109,15 +122,16 @@
     d.shape = LOOK.shape;
     d.pawn = LOOK.pawn;
     d.board = LOOK.board;
-    d.sound = LOOK.sound;
-    if (window.Sfx) window.Sfx.setEnabled(LOOK.sound !== 'off');
+    d.sfx = LOOK.sfx;
+    d.music = LOOK.music;
+    if (window.Sfx) window.Sfx.setEnabled(LOOK.sfx !== 'off');
     if (window.Music) {
-      window.Music.setEnabled(LOOK.sound !== 'off');
+      window.Music.setEnabled(LOOK.music !== 'off');
       // turning sound back on while sitting on the menu should start it again, not wait for
       // the next screen change
-      if (LOOK.sound !== 'off' && musicScreen(($('.screen.is-active') || {}).id)) window.Music.start();
+      if (LOOK.music !== 'off' && musicScreen(($('.screen.is-active') || {}).id)) window.Music.start();
     }
-    paintMusicBtn();      // turning all sound off has to grey out the music toggle too
+    paintMusicBtn();      // Appearance peut couper la musique: le bouton le dit tout de suite
     $$('[data-look]').forEach(b => {
       const on = LOOK[b.dataset.look] === b.dataset.value;
       b.classList.toggle('on', on);
@@ -341,27 +355,41 @@
     window.Sfx.play('click');
   });
 
-  // The one control in the rail that is not about the game: whether there is music over it.
-  // It is offered in every mode, including a review, because it answers a question you can have
-  // at any moment and the answer should never be three screens away.
+  // Le bouton de musique, maintenant present sur TOUS les ecrans et plus seulement sur le plateau.
+  // Il ne porte pas un reglage, il porte une question simple: y a-t-il de la musique ici, oui ou
+  // non. C'est ce qui lui permet de n'etre jamais mort -- un bouton qui, appuye, ne produit rien
+  // parce qu'un autre interrupteur est baisse ailleurs n'apprend rien a personne.
+  //
+  // Deux reglages repondent a cette question, et le bouton ecrit dans celui qui compte ici: sur le
+  // plateau c'est `gameMusic` (de la musique sous une position, ce qui reste un gout), partout
+  // ailleurs c'est `music` (l'interrupteur general d'Appearance). L'allumer remonte les deux, donc
+  // un appui donne toujours de la musique.
+  const curScreen = () => ($('.screen.is-active') || {}).id;
+  const musicHere = () => LOOK.music !== 'off' && musicScreen(curScreen());
   function paintMusicBtn() {
     const b = $('#music-btn');
     if (!b) return;
-    const on = LOOK.gameMusic === 'on' && LOOK.sound !== 'off';
+    const on = musicHere();
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    b.title = LOOK.sound === 'off' ? 'Sound is off in Appearance' : (on ? 'Music on' : 'Music off');
-    b.disabled = LOOK.sound === 'off';
+    b.title = on ? 'Music on' : 'Music off';
+    b.disabled = false;
   }
   function toggleGameMusic() {
-    if (LOOK.sound === 'off') return toast('Sound is off in Appearance');
-    setLook('gameMusic', LOOK.gameMusic === 'on' ? 'off' : 'on');
+    const board = curScreen() === 'game';
+    if (musicHere()) {
+      // couper ici: sur le plateau on ne coupe que le plateau, ailleurs on coupe tout
+      if (board) setLook('gameMusic', 'off'); else setLook('music', 'off');
+    } else {
+      if (LOOK.music !== 'on') setLook('music', 'on');
+      if (board) setLook('gameMusic', 'on');
+    }
     paintMusicBtn();
     if (!window.Music) return;
-    const id = ($('.screen.is-active') || {}).id;
-    musicScreen(id) ? window.Music.start() : window.Music.stop();
-    if (musicScreen(id)) window.Music.retry();   // first use may be the gesture that unlocks audio
-    toast(LOOK.gameMusic === 'on' ? 'Music on' : 'Music off');
+    const on = musicHere();
+    on ? window.Music.start() : window.Music.stop();
+    if (on) window.Music.retry();   // first use may be the gesture that unlocks audio
+    toast(on ? 'Music on' : 'Music off');
   }
 
   function setControls() {
@@ -802,6 +830,128 @@
   // thread it is allowed seconds instead of the 700ms the page can afford to freeze for, and
   // that is worth more than any change to the engine itself: four times the nodes is worth
   // about 63% in a paired match.
+  // ---------- le temps que Path s'accorde ----------
+  //
+  // Un budget fixe donne le meme temps a une position ou tout se joue qu'a une course deja
+  // decidee. Les trois choses qui le modulent ici, par ordre d'importance:
+  //
+  // 1. LA PHASE, lue sur le plateau et non sur le numero du coup. Plus aucun mur en main des deux
+  //    cotes: la partie n'est plus qu'une course, l'arithmetique des distances est exacte et
+  //    reflechir n'apporte rien -- on joue vite. Les tout premiers coups: reflechir plus ne
+  //    corrige pas l'ouverture de Path, c'est mesure (vingt et une fois plus de temps contre
+  //    Ishtar n'a rien change: le defaut est dans son jugement, pas dans sa profondeur), donc
+  //    autant ne pas le payer. Le milieu de partie, murs en main et pions engages, est le seul
+  //    endroit ou la profondeur achete vraiment quelque chose: c'est la qu'on depense.
+  // 2. LA POSITION. Mal parti, on cherche plus longtemps une ressource. Bien parti, on joue un
+  //    peu plus vite -- un peu seulement: une partie gagnee se perd tres bien en jouant trop vite.
+  //    Et quand la perte est PROUVEE, on cesse de payer pour chercher un gain qui n'existe pas;
+  //    Path continue de jouer, il arrete seulement d'y mettre du temps.
+  // 3. L'ADVERSAIRE. Mesure sans aucune recherche supplementaire: entre deux tours de Path il se
+  //    joue un coup de chacun, donc si l'evaluation de Path s'est AMELIOREE, l'adversaire a
+  //    laisse filer quelque chose. C'est approximatif -- l'ecart contient aussi ce que la
+  //    profondeur gagnee a corrige -- et c'est pourquoi seul son effet moyen, et faible, est
+  //    utilise.
+  //
+  // Tout cela reste borne: jamais moins d'un tiers ni plus du double du budget de base, pour que
+  // le jeu garde un rythme reconnaissable.
+  const TIME = { lastWp: null, lastProven: false, oppLoss: [], lastSeat: null };
+  function timeReset() { TIME.lastWp = null; TIME.lastProven = false; TIME.oppLoss = []; TIME.lastSeat = null; }
+
+  function timeNoteSearch(E, seat, r) {
+    if (!E || !r || r.score == null) return;
+    const wp = E.evalToWinProb(r.score);     // du point de vue du joueur au trait, donc de Path
+    if (TIME.lastWp != null && TIME.lastSeat === seat) {
+      TIME.oppLoss.push(Math.max(0, wp - TIME.lastWp));
+      if (TIME.oppLoss.length > 6) TIME.oppLoss.shift();
+    }
+    TIME.lastWp = wp; TIME.lastProven = !!r.proven; TIME.lastSeat = seat;
+  }
+
+  function timeFactor(s) {
+    let f = 1;
+    const murs = (s.walls || []).reduce((a, b) => a + (b || 0), 0);
+    const ply = M && M.history ? M.history.length : 0;
+    // 1. la phase
+    if (murs === 0) f *= 0.35;              // course pure: la distance se compte, elle ne se cherche pas
+    // Ouverture: AUCUNE reduction. Les positions connues sortent du livre sans chercher du
+    // tout, donc le temps y est deja economise la ou c'est sans risque. Celles qui n'y sont
+    // pas sont justement ou Path se trompe le plus -- le scan par arbitre exterieur lui donne
+    // 30 % d'accord sur les dix premiers coups contre 78 % apres le quarante-cinquieme, et
+    // 0,071 de probabilite de gain concedee par coup. Rogner la, c'est rogner ou ca fait mal.
+    else if (ply < 6) f *= 1.0;
+    else if (murs <= 4) f *= 0.95;          // fin de milieu: il reste peu a construire
+    else f *= 1.2;                          // milieu de partie: le seul endroit qui paie
+    // 2. la position
+    if (TIME.lastWp != null) {
+      // Mal parti: on cherche nettement plus longtemps, c'est le seul endroit ou le reglage a
+      // le droit de peser. Bien parti: on ne rogne presque plus. Une partie gagnee se perd tres
+      // bien en jouant trop vite, et l'economie ne valait pas ce risque.
+      if (TIME.lastProven && TIME.lastWp < 0.5) f *= 0.5;   // perdu ET prouve: on l'accepte
+      else if (TIME.lastWp < 0.35) f *= 1.9;
+      else if (TIME.lastWp < 0.45) f *= 1.4;
+      else if (TIME.lastWp > 0.80) f *= 0.92;
+      else if (TIME.lastWp > 0.65) f *= 0.96;
+    }
+    // 3. l'adversaire, effet volontairement faible
+    if (TIME.oppLoss.length >= 3) {
+      const moy = TIME.oppLoss.reduce((a, b) => a + b, 0) / TIME.oppLoss.length;
+      if (moy < 0.02) f *= 1.1;             // il ne laisse rien passer: on soigne
+      else if (moy > 0.10) f *= 0.93;       // il se trompe souvent: inutile d'en faire autant
+    }
+    // Centre sur 1. Sans cela la table ci-dessus ne repartit pas le temps, elle en AJOUTE:
+    // trois coups d'ouverture a 0,8, une vingtaine de milieu a 1,2 et le reste a 0,95 font une
+    // moyenne de 1,12, et la mesure l'a confirme -- 113 % des noeuds de la version uniforme,
+    // ce qui rendait la comparaison nulle et avait allonge les parties de 13 %. Le milieu de
+    // partie doit gagner son temps sur l'ouverture et la finale, pas sur l'horloge.
+    f /= 1.12;
+    return Math.max(0.33, Math.min(2.0, f));
+  }
+
+  // Le livre d'ouvertures, enfin BRANCHE SUR LE JEU. Il etait livre, charge dans le worker a
+  // chaque partie, et lu nulle part: la seule lecture de `OpeningBook` servait a etiqueter un
+  // coup dans la revue. Path rejouait donc l'ouverture de zero a chaque partie, dans la phase ou
+  // la mesure le donne le plus faible.
+  //
+  // Les entrees sont rangees par empreinte de position, pas par suite de coups: Path repond donc
+  // a ce qui est REELLEMENT sur le plateau, et une ouverture inconnue sort simplement du livre et
+  // relance la recherche. Les lignes enseignees (Wikipedia, QuoridorStrategy) y sont fondues par
+  // tools/lessons/addbook.js, donc ce sont bien elles qui sortent quand elles s'appliquent.
+  //
+  // Reserve au plus haut niveau: un adversaire regle a 1200 Elo qui jouerait une ouverture
+  // parfaite avant de se tromper ensuite ne ressemblerait a rien.
+  //
+  // A SAVOIR: le reste du livre vient des recherches de Path lui-meme a 1200 ms sur six
+  // demi-coups. C'est donc son propre jugement d'ouverture qui est fige dedans -- precisement ce
+  // que la mesure a trouve faible. Le refabriquer en interrogeant un moteur plus fort est la
+  // suite evidente; en attendant, il rend l'ouverture instantanee et jamais pire qu'avant.
+  function bookAction(s) {
+    const E = window.Engine;
+    if (!E || !E.supports(s)) return null;
+    let pos;
+    try { pos = E.fromRules(s); } catch (e) { return null; }
+    const k = pos.hashLo + ':' + pos.hashHi;
+    // D'ABORD le livre ecrit par un moteur plus fort (bookplay.js): un seul coup par position,
+    // celui d'Ishtar. A defaut, l'ancien livre, qui est l'opinion de Path lui-meme -- mieux que
+    // rien, mais c'est precisement le jugement que la mesure trouve faible en ouverture.
+    const list = (window.OpeningPlay && window.OpeningPlay[k]) || (window.OpeningBook && window.OpeningBook[k]);
+    if (!list || !list.length) return null;
+    // La liste est rangee du meilleur au moins bon (genbook.js trie avant de filtrer), et elle
+    // retient tout ce qui tient dans 2 % de probabilite de gain -- parfois vingt-quatre coups.
+    // Ces 2 % sont le bon seuil pour ETIQUETER un coup en revue, pas pour en jouer un: tirer
+    // uniformement dedans donnerait jusqu'a 2 % a chaque coup d'ouverture. On ne tire donc que
+    // parmi les trois premiers: assez pour que les parties ne se ressemblent pas toutes, assez
+    // peu pour ne rien lacher.
+    let a = null;
+    const n = Math.min(3, list.length);
+    try { a = E.toAction(pos, list[(Math.random() * n) | 0]); } catch (e) { return null; }
+    if (!a) return null;
+    // Une empreinte peut toujours se cogner: on ne joue rien qui ne soit legal ici et maintenant.
+    const legal = a.type === 'wall'
+      ? R.canPlaceWall(s, s.turn, a.orient, a.r, a.c)
+      : R.legalMoves(s, s.turn).some(m => m.r === a.to.r && m.c === a.to.c);
+    return legal ? a : null;
+  }
+
   function chooseBotAction(s, difficulty, elo) {
     const fallback = () => window.Bot.chooseAction(s, s.turn, difficulty);
     if (difficulty === 'hard' && window.Engine && window.Engine.supports(s)) {
@@ -814,8 +964,18 @@
       // rattrape puisque le coup n'est jamais engendre. A budget en TEMPS, celui que cette
       // fonction utilise, la racine complete ne coute rien: profondeur atteinte 11,80 contre
       // 11,73 a 400 ms, 12,57 contre 12,58 a 700 ms, 14,08 contre 14,16 a 2500 ms.
-      return Brain.analyse(s, { budgetMs: Brain.budget(700, 2500), rootAll: true, elo: full ? undefined : elo })
-        .then(r => r.bestAction || fallback())
+      // Le budget de base, module par la position. Les niveaux faibles portent leur propre
+      // plafond de noeuds, qui mord bien avant le temps: ce reglage ne change donc que le haut
+      // de l'echelle, la ou Path joue a pleine force.
+      if ((M && M.history ? M.history.length : 0) <= 1) timeReset();
+      if (full) {
+        const bk = bookAction(s);
+        if (bk) return Promise.resolve(bk);
+      }
+      const ms = Math.round(Brain.budget(700, 2500) * timeFactor(s));
+      const seat = s.turn;
+      return Brain.analyse(s, { budgetMs: ms, rootAll: true, elo: full ? undefined : elo })
+        .then(r => { timeNoteSearch(window.Engine, seat, r); return r.bestAction || fallback(); })
         .catch(fallback);
     }
     return Promise.resolve(fallback());
@@ -1179,10 +1339,13 @@
     });
     const n = tourneyPlayers.length;
     $('#tp-count').textContent = n < 2 ? 'Add at least 2 players' : `${n} players · ${n * (n - 1) / 2} matches`;
-    $('#tp-start').disabled = n < 2;
+    // Le bouton reste cliquable meme quand il ne peut rien faire. Desactive, il n'emettait aucun
+    // evenement: on appuyait, rien ne bougeait, et rien ne disait pourquoi. Il repond maintenant.
+    $('#tp-start').classList.toggle('not-ready', n < 2);
   }
   function startTournament() {
-    if (tourneyPlayers.length < 2) return;
+    if (tourneyPlayers.length < 2)
+      return toast(tourneyPlayers.length ? 'A tournament needs at least 2 players' : 'Add some players first');
     const players = tourneyPlayers.map(name => ({ name, w: 0, d: 0, l: 0, pts: 0 }));
     const schedule = [];
     for (let i = 0; i < players.length; i++)
@@ -3178,6 +3341,19 @@
     src.title = hit.notation ? 'Line: ' + hit.notation : (hit.code ? 'Board code: ' + hit.code : '');
   }
 
+  // Amener un element sous les yeux SANS toucher a la page. scrollIntoView remonte toute la
+  // chaine des ancetres qui defilent, et sur telephone la liste des coups n'est pas sa propre
+  // boite: c'est la page qui defile. Chaque passe de la revue rappelait donc renderMoves, et la
+  // page sautait en bas du plateau -- une fois par position analysee, c'est-a-dire sans arret.
+  // Ici seule la boite bouge, et seulement si elle defile vraiment et que l'element en sort.
+  function keepInBox(box, el) {
+    if (!box || !el) return;
+    if (box.scrollHeight <= box.clientHeight) return;
+    const b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+    if (r.top < b.top) box.scrollTop += r.top - b.top;
+    else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom;
+  }
+
   function renderMoves() {
     paintOpening();
     lessonPaint();
@@ -3203,8 +3379,7 @@
       list.appendChild(row);
     }
     if (RV.on || tbActive()) {
-      const cur = list.querySelector('.mv-cell.current');
-      if (cur) cur.scrollIntoView({ block: 'nearest' });
+      keepInBox(list, list.querySelector('.mv-cell.current'));
     } else list.scrollTop = list.scrollHeight;
   }
 
@@ -3849,8 +4024,8 @@
     // never touches RV.states, so the game itself is always one click away and never edited.
     branch: null,
     showBest: true, guess: null,
-    // La recherche continue: quelle position elle suit, comment l'arreter, et si elle a fini.
-    streamPly: -1, stopStream: null, streamDone: false, streamWhy: null,
+    // La passe en cours, et ou en est chaque position.
+    sweep: 4, level: [], done: [],
     me: 0, from: 'game',
   };
 
@@ -3884,7 +4059,7 @@
     RV.on = true; RV.rec = rec;
     RV.states = built.states; RV.acts = built.acts; RV.hist = built.hist;
     RV.evals = []; RV.verdicts = []; RV.opening = undefined;
-    rvStopStream();
+    RV.sweep = RV_D0; RV.level = []; RV.done = [];
     RV.ply = 0; RV.pending = false; RV.showBest = true; RV.guess = null;
     RV.me = rec.me || 0;
     RV.from = from || 'game';
@@ -3910,7 +4085,7 @@
   function rvClose() {
     RV.on = false; RV.rec = null; RV.states = []; RV.acts = []; RV.hist = [];
     RV.evals = []; RV.verdicts = []; RV.guess = null; RV.opening = undefined;
-    rvStopStream();
+    RV.sweep = RV_D0; RV.level = []; RV.done = [];
     if (M) M.review = false;
   }
 
@@ -3979,72 +4154,79 @@
   //
   // Le reste de la partie garde une seule recherche courte par position: le graphe et les
   // pourcentages de precision en ont besoin partout, et ils n'ont pas besoin d'etre profonds.
-  const RV_FIRST = 220;
 
   // Lancer, ou relancer, la recherche continue sur la position affichee. Ne redemarre que si la
   // position a CHANGE: render() passe par ici a chaque profondeur recue, et redemarrer a chaque
   // fois remettrait la recherche a zero indefiniment.
-  function rvEnsureStream() {
-    if (!RV.on) return;
-    if (!anEngine() || !anEngine().supports(RV.states[0])) return;
-    if (RV.streamPly === RV.ply) return;
-    if (RV.stopStream) { RV.stopStream(); RV.stopStream = null; }
-    RV.streamPly = RV.ply;
-    RV.streamDone = false; RV.streamWhy = null;
-    const i = RV.ply, st = RV.states[i];
-    // Une partie finie n'a pas de coup a chercher.
-    if (!st || st.winner !== null) { RV.evals[i] = AN_NONE; RV.streamDone = true; return; }
-    // Plus loin que la recherche en une fois: celle-ci n'a pas de limite de temps, donc son seul
-    // frein doit etre une profondeur qu'on n'atteint pas en pratique.
-    RV.stopStream = Brain.stream(st, Object.assign({}, AN_OPTS, { maxDepth: 40 }), (r) => {
-      if (!RV.on || RV.ply !== i) return;
-      const ev = anPack(st, r);
-      // Garde-fou cote page: ne jamais remplacer un resultat par un moins profond.
-      const prev = RV.evals[i];
-      if (prev && !prev.none && prev.depth != null && ev.depth != null && ev.depth < prev.depth) return;
-      RV.evals[i] = ev;
-      if (RV.acts[i]) RV.verdicts[i] = rvOpeningMark(anClassify(RV.evals[i], RV.acts[i]), i);
-      render();                      // redessine la fleche, le mur fantome et le panneau
-    }, (why) => {
-      if (!RV.on || RV.ply !== i) return;
-      RV.streamDone = true; RV.streamWhy = why || 'depth'; rvPanel();
-    });
+  // Deux choses sont a l'ecran et toutes deux meritent d'etre affinees en direct: la FLECHE, qui
+  // vient de la position regardee, et la NOTE du coup joue, qui vient de la position d'avant. Le
+  // worker ne cherche qu'une position a la fois, alors on alterne: la fleche d'abord, et la note
+  // rattrape des qu'elle a deux demi-coups de retard. Les deux profondeurs montent ainsi ensemble
+  // au lieu que l'une reste a ce que le passage rapide lui avait donne.
+  // La revue analyse la partie ENTIERE par passes de profondeur croissante: profondeur d sur tous
+  // les coups, puis d+1 sur tous les coups, et ainsi de suite. Toute la partie se precise ensemble.
+  //
+  // La version d'avant creusait seulement le coup affiche, si bien que la profondeur -- et donc la
+  // note -- ne montait que la ou on s'arretait, et que le reste de la partie restait juge par la
+  // passe rapide du debut. Un graphe et des pourcentages de precision tires de profondeurs
+  // inegales ne veulent pas dire grand-chose: ils comparent des coups qui n'ont pas ete regardes
+  // aussi longtemps.
+  //
+  // On recherche a PROFONDEUR imposee et non a budget de temps, pour que "profondeur d partout"
+  // soit vrai au sens strict. Le plafond de temps par position n'est la que pour qu'une position
+  // pathologique ne bloque pas la passe.
+  const RV_D0 = 4;              // la premiere passe: assez pour un avis utile, assez peu pour etre immediate
+  const RV_DMAX = 24;           // au-dela, anRun ne cherche de toute facon pas plus loin
+  const RV_CAP = 4000;          // plafond de temps par position, en millisecondes
+
+  const rvDepthAt = (i) => { const e = RV.evals[i]; return e && !e.none && e.depth ? e.depth : 0; };
+
+  // La prochaine position a traiter dans la passe en cours. On commence par celles qui sont a
+  // l'ecran -- le coup affiche et celui d'avant, qui portent la fleche et la note -- puis on
+  // balaie la partie dans l'ordre.
+  function rvJob() {
+    const d = RV.sweep;
+    const pret = (i) => i >= 0 && i < RV.states.length && !RV.done[i] && (RV.level[i] || 0) < d;
+    if (pret(RV.ply)) return RV.ply;
+    if (pret(RV.ply - 1)) return RV.ply - 1;
+    for (let i = 0; i < RV.states.length; i++) if (pret(i)) return i;
+    return -1;
   }
 
-  function rvStopStream() {
-    if (RV.stopStream) { RV.stopStream(); RV.stopStream = null; }
-    RV.streamPly = -1; RV.streamDone = false; RV.streamWhy = null;
-  }
-
-  // Le premier passage sur le reste de la partie, une recherche courte par position.
   function rvPump() {
-    rvEnsureStream();
     if (!RV.on || RV.pending) return;
     if (!anEngine() || !anEngine().supports(RV.states[0])) return;
-    let target = -1;
-    // La position d'AVANT celle qu'on regarde passe devant: c'est son evaluation qui donne le
-    // verdict du coup affiche. Sans cette priorite, le panneau restait sur "Analysing..." le temps
-    // que le premier passage arrive jusque-la -- il est plus lent depuis qu'il partage le worker
-    // avec la recherche continue.
-    if (RV.ply > 0 && !RV.evals[RV.ply - 1]) target = RV.ply - 1;
-    else for (let i = 0; i < RV.states.length; i++) if (!RV.evals[i]) { target = i; break; }
-    if (target < 0) return;
+    let target = rvJob();
+    if (target < 0) {
+      // Passe terminee: on recommence une profondeur plus loin.
+      if (RV.sweep >= RV_DMAX) return;
+      RV.sweep++;
+      target = rvJob();
+      if (target < 0) return;
+      rvPanel();
+    }
+    const d = RV.sweep;
     RV.pending = true;
     setTimeout(() => {
       const done = () => {
         RV.pending = false;
         if (!RV.on) return;
-        rvPanel(); renderMoves(); rvPump();
+        if (target === RV.ply || target === RV.ply - 1) render();
+        else { rvPanel(); renderMoves(); rvPump(); }
       };
       const st = RV.states[target];
-      if (!st || st.winner !== null) { RV.evals[target] = AN_NONE; return done(); }
-      anRun(st, Brain.budget(RV_FIRST, RV_FIRST * 3)).then(ev => {
-        // La recherche continue sur la position regardee est plus profonde que celle-ci: elle ne
-        // doit pas etre ecrasee par le premier passage qui arrive apres elle.
-        if (target === RV.ply && RV.evals[target] && !RV.evals[target].none) return;
-        RV.evals[target] = ev;
-        if (ev && !ev.none && RV.acts[target]) RV.verdicts[target] = rvOpeningMark(anClassify(ev, RV.acts[target]), target);
-      }, () => { if (!RV.evals[target]) RV.evals[target] = AN_NONE; }).then(done);
+      if (!st || st.winner !== null) { RV.evals[target] = AN_NONE; RV.done[target] = true; RV.level[target] = RV_DMAX; return done(); }
+      anRunDepth(st, d).then(ev => {
+        const prev = RV.evals[target];
+        RV.level[target] = d;
+        // ne jamais remplacer un resultat par un moins profond
+        if (!(prev && !prev.none && prev.depth != null && ev.depth != null && ev.depth < prev.depth)) {
+          RV.evals[target] = ev;
+          if (ev && !ev.none && RV.acts[target]) RV.verdicts[target] = rvOpeningMark(anClassify(ev, RV.acts[target]), target);
+        }
+        // plus rien a gagner sur cette position: gain prouve ou finale lue dans la table
+        if (ev && !ev.none && (ev.proven || ev.solved)) RV.done[target] = true;
+      }, () => { if (!RV.evals[target]) RV.evals[target] = AN_NONE; RV.level[target] = d; }).then(done);
     }, 16);
   }
 
@@ -4109,29 +4291,20 @@
     // "review complete" etait faux des que la recherche continuait a creuser la position
     // regardee, et c'est justement ce qu'on veut voir: la profondeur qui monte.
     const evHere = RV.evals[RV.ply];
-    // Uniquement la position affichee: c'est SA profondeur qui est ecrite a cote. En regardant
-    // aussi celle d'avant, le panneau annoncait "thinking" alors que le coup montre, lui, etait
-    // deja fini de calculer.
-    const digging = !RV.streamDone && RV.streamPly === RV.ply;
+    // Ce que le joueur surveille, c'est l'avancement de la PASSE: la revue reprend toute la partie
+    // a une profondeur, puis a la suivante. On annonce donc la profondeur de la passe en cours et
+    // ou elle en est, plutot que la seule position affichee -- c'est toute la partie qui se
+    // precise, pas un coup.
+    const faits = RV.level.filter((v, i) => i < RV.states.length && (v || 0) >= RV.sweep).length
+      + RV.done.filter((v, i) => i < RV.states.length && v && (RV.level[i] || 0) < RV.sweep).length;
+    const nPos = RV.states.length;
+    const reste = RV.sweep < RV_DMAX || faits < nPos;
     const dHere = evHere && evHere.depth ? evHere.depth : 0;
-    // La profondeur de la position regardee passe devant le pourcentage: c'est elle qu'on
-    // surveille. Le premier passage sur le reste de la partie se dit a cote quand il tourne
-    // encore -- l'afficher SEUL cachait la profondeur pendant tout le debut.
-    const pass = analysed < RV.states.length
-      ? ' \u00b7 ' + Math.round(analysed / RV.states.length * 100) + '%' : '';
-    // Quand la recherche s'arrete parce que le resultat est PROUVE (ou lu dans une table de
-    // finales), il faut le dire: sinon "depth 10" fige a l'ecran ressemble a un calcul en panne,
-    // alors qu'il n'y a simplement plus rien a trouver.
-    // Prouve: il n'y a plus rien a chercher, et la profondeur n'a plus de sens a cote (le gain se
-    // lit dans la table a profondeur 1). On ne l'affiche donc pas.
-    const why = RV.streamPly === RV.ply && RV.streamDone ? RV.streamWhy : null;
-    const settled = why === 'proven' || why === 'solved'
-      || (evHere && !evHere.none && (evHere.proven || evHere.solved));
+    const settled = evHere && !evHere.none && (evHere.proven || evHere.solved);
     $('#rv-progress').textContent = !supported ? 'engine n/a for this variant'
-      : settled ? ((why === 'solved' || (evHere && evHere.solved)) ? 'solved' : 'proven') + pass
-      : digging && dHere ? 'depth ' + dHere + pass
-      : dHere ? 'depth ' + dHere + pass
-      : analysed < RV.states.length ? 'analysing ' + Math.round(analysed / RV.states.length * 100) + '%'
+      : settled ? (evHere.solved ? 'solved' : 'proven') + (reste ? ' \u00b7 depth ' + RV.sweep + ' ' + Math.round(faits / nPos * 100) + '%' : '')
+      : reste ? 'depth ' + RV.sweep + ' \u00b7 ' + Math.round(faits / nPos * 100) + '%'
+      : dHere ? 'depth ' + dHere
       : 'review complete';
     $('#rv-show').classList.toggle('on', RV.showBest);
     $('#rv-guess').classList.toggle('on', !!RV.guess);
@@ -4209,8 +4382,13 @@
   function rvOpeningMark(vd, i) {
     if (!vd) return vd;
     const op = rvGameOpening();
+    if (!op) return vd;
     // `depth` is how many moves the named line is long, so moves 0..depth-1 are its moves.
-    if (op && i < op.depth) { vd.key = 'book'; vd.opening = op.name; vd.openingNote = op.note; }
+    if (i < op.depth) { vd.key = 'book'; vd.opening = op.name; vd.openingNote = op.note; }
+    // Past the end of the line the move is no longer PART of the opening, so naming it outright
+    // would be a lie -- but a move still in the book was reading "known opening", which names
+    // nothing at all. It is placed instead: the opening is known, and this comes after it.
+    else if (vd.key === 'book') vd.opening = 'after the ' + op.name;
     return vd;
   }
   // The opening this game is, named for the rest of the review once it is recognised — it
@@ -4680,7 +4858,7 @@
     best:       { name: 'Best move',  tag: '\u2605', note: 'the engine agrees' },
     excellent:  { name: 'Excellent',  tag: '!',  note: 'as good as makes no difference' },
     good:       { name: 'Good',       tag: '\u00b7', note: 'solid' },
-    book:       { name: 'Book move',  tag: 'B',  note: 'known opening' },
+    book:       { name: 'Book move',  tag: 'B',  note: 'a line out of the book' },
     inaccuracy: { name: 'Inaccuracy', tag: '?!', note: 'there was better' },
     mistake:    { name: 'Mistake',    tag: '?',  note: 'this gives real ground away' },
     blunder:    { name: 'Blunder',    tag: '??', note: 'this may lose the game' },
@@ -4743,6 +4921,11 @@
 
   function anRun(state, budget) {
     return Brain.analyse(state, Object.assign({ budgetMs: budget }, AN_OPTS)).then(r => anPack(state, r));
+  }
+  // A PROFONDEUR imposee, pour que la revue puisse dire "toute la partie vue a la profondeur d".
+  function anRunDepth(state, d, capMs) {
+    return Brain.analyse(state, Object.assign({}, AN_OPTS, { maxDepth: d, budgetMs: capMs || 4000 }))
+      .then(r => anPack(state, r));
   }
   // Mettre en forme ce que le moteur rend. Extrait d'anRun pour que la recherche diffusee donne
   // exactement la meme chose a chaque profondeur: l'affichage ne doit pas savoir laquelle des deux
@@ -4852,7 +5035,7 @@
     if (RV.on || tbActive()) return;
     if (i < 0 || i === anLastFanfare) return;
     if (!AN.acts[i] || !AN.snaps[i]) return;
-    if (!window.Sfx || LOOK.sound === 'off') return;
+    if (!window.Sfx || LOOK.sfx === 'off') return;
     if (!anEngine()) return;
     const fire = vd => {
       if (!vd || vd.key !== 'brilliant') return;
@@ -6283,7 +6466,10 @@
   const onPlayNext = () => { if (OT) return OT.host ? hostPlayNext() : leaveOtour(); playNext(); };
   const onStandingsBack = () => { if (OT) return leaveOtour(); toMenu(); };
 
-  $$('#menu [data-mode]').forEach(b => b.addEventListener('click', () => {
+  // button[data-mode], pas [data-mode]: le menu porte aussi un LIEN, vers l'autre jeu. Il
+  // tombait dans ce gestionnaire, aucune branche ne le reconnaissait, et le dernier `else`
+  // lancait une partie de quoridor -- qu'on voyait une seconde avant que la page ne change.
+  $$('#menu button[data-mode]').forEach(b => b.addEventListener('click', () => {
     if (b.disabled) return;
     const m = b.dataset.mode;
     if (m === 'bot') openBotSetup();
@@ -6511,7 +6697,7 @@
     window.removeEventListener('pointerdown', startMusicOnFirstGesture);
     window.removeEventListener('keydown', startMusicOnFirstGesture);
     const id = ($('.screen.is-active') || {}).id;
-    if (!window.Music || LOOK.sound === 'off' || !musicScreen(id)) return;
+    if (!window.Music || LOOK.music === 'off' || !musicScreen(id)) return;
     // start() for the case where nothing has tried yet, retry() for the far more common one:
     // the page loaded, something asked for music before any interaction, and the browser
     // refused. That refusal is not a verdict on the track, only on the timing.

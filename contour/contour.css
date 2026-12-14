@@ -1,0 +1,87 @@
+/* contour.css — ce que styles.css ne couvre pas: la scene 3D et le menu de Contour. */
+
+.ctr-panel { min-width: 0; max-width: min(620px, 100%); }
+
+.ctr-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+.ctr-label {
+  font-size: 12px; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--muted); font-weight: 600; flex: 0 0 auto;
+}
+.ctr-seedrow { display: flex; gap: 6px; align-items: center; flex: 1 1 220px; min-width: 0; }
+.ctr-seedrow .text-input { flex: 1 1 0; min-width: 0; font-family: var(--mono, monospace); }
+
+/* Les styles de terrain, en pastilles: on en choisit un, le relief exact reste inedit. */
+.seg { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
+.seg button {
+  font: inherit; font-size: 13px; padding: 5px 11px; cursor: pointer;
+  border: 0; border-radius: var(--r-sm);
+  background: var(--surface-2); color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  transition: background .14s var(--ease), color .14s var(--ease), box-shadow .14s var(--ease);
+}
+.seg button:hover { color: var(--text); background: var(--surface-3); }
+.seg button.on { color: var(--text); background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--accent); }
+
+.ctr-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+.ctr-how { margin-top: 12px; color: var(--muted); font-size: .9rem; line-height: 1.55; text-align: left; max-width: 60ch; }
+.ctr-how p { margin: 0 0 9px; }
+.ctr-how b { color: var(--text); }
+
+/* ---- la partie ---- */
+.ctr-screen { flex-direction: column; align-items: center; gap: 10px; padding: 14px; width: 100%; }
+
+.ctr-hud {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; flex-wrap: wrap; width: min(980px, 100%);
+  font-size: .95rem;
+}
+/* Les deux pastilles ne retrecissent pas -- un nom coupe ne se lit pas -- donc sur telephone
+   c'est la ligne d'etat qui passe dessous. Meme choix que sur l'autre jeu. */
+.ctr-side { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 7px; padding: 3px 9px;
+  border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line-soft); font-weight: 600; }
+.ctr-side.me { color: var(--me); }
+.ctr-side.opp { color: var(--opp); }
+.ctr-side.turn { box-shadow: inset 0 0 0 2px currentColor; }
+.ctr-status { flex: 1 1 auto; text-align: center; color: var(--muted); min-width: 0; }
+
+/* La scene prend la place qui reste. Une hauteur en vh plutot qu'un ratio: on regarde un
+   paysage, et un paysage a besoin de largeur plus que de carre. */
+.ctr-stage {
+  width: min(980px, 100%);
+  height: min(68vh, 620px);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  touch-action: none;            /* la rotation doit gagner contre le defilement de la page */
+}
+#ctr-canvas { display: block; width: 100%; height: 100%; }
+
+.ctr-bar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+
+@media (max-width: 760px) {
+  .ctr-stage { height: min(56vh, 460px); }
+  .ctr-hud { font-size: .88rem; row-gap: 4px; }
+  .ctr-status { order: 3; flex: 1 0 100%; }
+  .ctr-seedrow { flex-direction: column; align-items: stretch; }
+  .ctr-seedrow .btn { width: 100%; }
+}
+
+/* ---- les reglages ---- */
+/* Un panneau de reglages est une liste de choix, pas un paragraphe: le libelle a gauche, les
+   pastilles a droite, et sur telephone les pastilles passent dessous plutot que de se serrer. */
+.cfg-card { width: min(560px, 100%); text-align: left; max-height: calc(100vh - 44px); overflow-y: auto; }
+.cfg-card h2 { text-align: center; }
+.cfg-rows { display: flex; flex-direction: column; gap: 11px; margin-bottom: 20px; }
+.cfg-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px 14px; flex-wrap: wrap;
+}
+.cfg-row .ctr-label { flex: 0 0 auto; }
+.cfg-row .seg { justify-content: flex-end; }
+
+@media (max-width: 520px) {
+  .cfg-row { flex-direction: column; align-items: flex-start; gap: 5px; }
+  .cfg-row .seg { justify-content: flex-start; }
+  .cfg-card { padding: 22px 16px; }
+}

@@ -1,7 +1,7 @@
 AI_PROFILE.md
 detour_description.md
 TODO.txt
-stockfish
+stockfish/
 # test harness: pulled in on demand for the headless-Chrome UI tests, not part of the site
 node_modules/
 package-lock.json
@@ -43,3 +43,11 @@ null3_60k.log
 ai2/
 ai?/
 quoridor-ai/
+tools/lab/*.pid
+tools/lab/blunder_*.json
+tools/lab/murtest_*.json
+tools/lab/nulles_*.json
+tools/lab/evalscan.json
+
+# Copie de reference du remake MIT: on la lit, on ne la publie pas.
+contour/github_copy/

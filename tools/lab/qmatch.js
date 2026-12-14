@@ -35,6 +35,30 @@ const A = L.loadEngine(process.env.ENGINE || undefined,
   process.env.WEIGHTS ? { weights: process.env.WEIGHTS === '0' ? false : process.env.WEIGHTS } : undefined);
 const E = A.Engine, R = A.Rules;
 
+// Le livre d'ouvertures, comme dans le jeu: BOOK=1 pour que Path le consulte avant de chercher.
+// Sans ca le banc mesure un Path qui rejoue l'ouverture de zero, c'est-a-dire pas celui qui est
+// livre.
+let LIVRE = null;
+if (process.env.BOOK === '1') {
+  try {
+    const g = {}; new Function('window', require('fs').readFileSync(require('path').join(__dirname, '../../path/bookplay.js'), 'utf8'))(g);
+    LIVRE = g.OpeningPlay || null;
+  } catch (e) { LIVRE = null; }
+  console.log('livre: ' + (LIVRE ? Object.keys(LIVRE).length + ' positions' : 'ABSENT'));
+}
+function coupDuLivre(pos, s) {
+  if (!LIVRE) return null;
+  const l = LIVRE[pos.hashLo + ':' + pos.hashHi];
+  if (!l || !l.length) return null;
+  let a = null;
+  try { a = E.toAction(pos, l[0]); } catch (e) { return null; }
+  if (!a) return null;
+  const ok = a.type === 'wall'
+    ? R.canPlaceWall(s, s.turn, a.orient, a.r, a.c)
+    : R.legalMoves(s, s.turn).some(m => m.r === a.to.r && m.c === a.to.c);
+  return ok ? a : null;
+}
+
 function legalFor(s, a) {
   if (a.type === 'move') return R.legalMoves(s, s.turn).some(m => m.r === a.to.r && m.c === a.to.c);
   return R.canPlaceWall(s, s.turn, a.orient, a.r, a.c);
@@ -55,6 +79,8 @@ async function playOne(I, snap, pathFirst) {
     const pathToMove = (s.turn === first) === pathFirst;
     if (pathToMove) {
       const pos = E.fromRules(s);
+      const bk = coupDuLivre(pos, s);
+      if (bk) { L.applyAction(R, s, bk); continue; }
       const r = E.analyse(pos, PATHMS ? { budgetMs: PATHMS, maxDepth: 40 } : { budgetMs: 1e9, maxNodes: NODES });
       L.applyAction(R, s, E.toAction(pos, r.best));
     } else {

@@ -1,0 +1,568 @@
+Les échecs c'est sans doute l'un des plus grands jeux de stratégie jamais inventé.
+1500 ans d'histoire,
+une profondeur quasi infinie et pourtant quelque chose semble cassé.
+Après votre tout premier coup, il existe 400 positions possibles.
+C'est énorme sauf que ces 400 positions, on les connaît.
+On les a étudiées, analysées, classées.
+Et au plus haut niveau, il ne reste qu'une poignée qui vaut la peine d'être jouée.
+Résultat, les premiers coups d'une grande partie sont souvent récités.
+Aujourd'hui, un joueur peut en écraser un autre simplement parce qu'il
+a mémorisé une ligne d'ordinateur sur 40 coups.
+Ce n'est plus tout à fait une bataille d'idées, c'est une bataille de mémoire.
+Et ce n'est pas moi qui le dis,
+Bobby Fischer a inventé une variante exprès pour casser ça.
+et Magnus Carlsen, le meilleur joueur de l'histoire,
+a fini par dire, en gros, qu'il s'ennuie.
+Quand le meilleur joueur du monde s'ennuie à son propre jeu,
+c'est qu'il y a un problème.
+Maintenant,
+imaginez que quelqu'un, tout seul dans son coin, ait essayé de construire l'antidote.
+Et cet antidote a-t-il un nom ?
+Il s'appelle Traversal.
+Et la première chose à savoir, c'est à quel point c'est minuscule.
+656 joueurs,
+2300 parties jouées et je précise bien, 2300 parties jouées au total depuis le début.
+A l'échelle d'Internet, c'est ridicule, ça n'existe quasiment pas.
+Et pourtant, l'idée ne vient pas d'un studio, elle vient d'une seule personne.
+Pour qui, dans les échecs ?
+Une chose importante semblait manquer de sens.
+L'idée traînait dans sa tête depuis 2015,
+pendant des années, ça devait être un objet en bois,
+un objet physique, quelque chose à découper, percer, assembler dans un atelier.
+sauf qu'on a tous plus facilement accès à un ordinateur portable
+qu'à un atelier de menuiserie, alors il a fini par coder son idée.
+Son obsession, c'était un certain nombre.
+On y regardera plus tard parce que ce nombre il est très important,
+et d'abord il faut comprendre le jeu.
+Parce que sans les règles, rien de ce qui rend ce jeu spécial n'a de sens.
+Alors on va prendre le temps, posez-vous et on va vraiment apprendre à y jouer.
+On commence par le plateau.
+Une grille de 10x10, 100 cases, jusqu'ici, rien d'anormal.
+Sauf que chaque case a une hauteur.
+Le plateau n'est pas plat.
+Des sommets, des creux, des falaises.
+Avec une seule règle de fabrication,
+Deux cases voisines ne peuvent jamais différer de plus de deux unités de hauteur.
+Jamais, pour faire simple.
+Il ne peut jamais y avoir plus de deux unités
+de hauteur entre deux cases adjacentes.
+Ça garantit qu'il n'y a pas de murs infranchissables,
+tout le relief est toujours traversable.
+C'est une règle minuscule, mais retenez-la bien,
+elle va devenir tout à l'heure le cœur des mathématiques de ce jeu.
+Et le plus important, le plateau change à chaque partie.
+Vous ne rejouerez jamais deux fois la même carte,
+vous pouvez choisir un style avant de commencer.
+Un plateau qui ne se répète jamais
+Montagne, Valais, Haute Terre, Forêt, Désert,
+le terrain exact, lui, est toujours inédit.
+Et je pense qu'à ce moment là, vous voyez déjà où on va,
+aux échecs tout le monde part de la même position.
+Ici, personne ne part jamais du même point de départ.
+Il n'y a pas d'ouverture à mémoriser parce qu'il
+n'y a pas de deux ouvertures identiques.
+Chaque joueur dispose de 6 pièces.
+2 exemplaires de 3 types et le design de ces pièces
+est pour moi la première vraie idée de génie de ce jeu.
+Parce que la forme de la pièce est sa règle.
+Regardez la base de chaque pièce.
+Comptez ses coins.
+Ce nombre de coins, c'est exactement sa vitesse de déplacement.
+L'Explorer, par exemple, a une base avec 5 coins.
+Donc 5 points de mouvement.
+C'est la pièce la plus rapide du plateau.
+Quand je parle de points de mouvement,
+c'est-à-dire le nombre de cases que cette pièce peut effectuer à chaque tour.
+Maintenant regardez son sommet.
+Une seule pointe.
+Et le nombre de pointes au sommet, c'est la force de la pièce.
+L'Explorer est très rapide, mais il est aussi très fragile.
+Le Vanguard, ou l'Avant-garde en français,
+a 4 coins donc 4 points de mouvement, 2 pointes donc 2 de force.
+Cette pièce c'est plutôt une pièce d'équilibre, une sorte de soldat.
+Et enfin le Sentinel, un prisme triangulaire,
+3 coins donc 3 points de mouvement seulement,
+c'est la pièce la plus lente mais 3 pointes donc 3 de force, la plus puissante.
+Et une première chose qui est assez élégante dans ce jeu, pour chaque pièce,
+si vous essayez d'additionner la force et le mouvement,
+vous tomberez toujours sur 6.
+C'est une loi de conservation, la vitesse et la puissance sont la même monnaie.
+Vous ne pouvez pas avoir les deux.
+Une pièce rapide est forcément faible, une pièce forte est forcément lente.
+Et tout le jeu va consister à dépenser
+cette monnaie au bon endroit et au bon moment.
+Passons au mouvement.
+A votre tour, vous choisissez une pièce et vous la déplacez.
+Les pièces avancent tout droit devant, derrière,
+à gauche, à droite, jamais en diagonale.
+Vous pouvez tourner en cours de chemin.
+Il y a deux interdits,
+vous ne pouvez pas traverser une autre pièce, ni ennemie, ni alliée,
+il faut la contourner,
+et vous ne pouvez pas revenir sur la case d'où vous êtes parti dans le même tour.
+Sur un terrain complètement plat, chaque pas coûte un point de mouvement.
+C'est assez facile.
+Mais le relief lui coûte assez cher.
+Monter ou descendre d'une case, ça ne coûte pas 1,
+ça coûte la différence de hauteur plus 1.
+Passer d'une hauteur de 2 à une hauteur de 4, il y a deux d'écart,
+plus un, ce qui équivaut à trois points de mouvement pour une seule case.
+Et attention, re-descendre coûte la même chose.
+Une falaise, ça reste un obstacle.
+On la grimpe ou on la dévalle.
+Ça a une conséquence énorme et je veux
+que vous la gardiez en tête pour toute la suite.
+Sur ce plateau, la distance ne se compte pas en case, elle se compte en effort.
+Deux cases côte à côte peuvent être un pas l'une de l'autre.
+ou à cinq pas s'il y a une montagne entre les deux.
+La géométrie du plateau n'est pas celle que vos yeux voient,
+c'est celle que vos jambes ressentent.
+Et puis il y a l'exception.
+L'Explorer, encore lui, depuis sa case de départ, il peut,
+au lieu de son déplacement normal, faire un pas en diagonale ou
+bondir de 2 cases en ligne droite, et ce en ignorant complètement le relief.
+La falaise qui coûterait 3 points à n'importe qui, lui,
+la franchit comme si elle n'existait pas.
+C'est la seule pièce qui a cette capacité.
+Maintenant, le combat.
+Quand votre pièce arrive en face d'une pièce ennemi,
+vous pouvez choisir de l'attaquer au lieu d'avancer.
+Le combat est instantané.
+On compare les forces.
+Si la force de l'attaquant est supérieur ou égal à celle du défenseur,
+le défenseur perd.
+Il est définitivement eliminé du jeu.
+Notez bien le supérieur ou égal.
+A force égale, c'est l'attaquant qui gagne.
+Attaquer, c'est un avantage.
+Mais la force brute ne suffit pas, le terrain s'en mêle.
+Attaquer depuis une hauteur vers le bas vous donne un bonus, plus 1 en force.
+Attaquer vers le haut en montant vous coûte un point, moins 1 en termes d'attaque.
+La position vaut parfois plus que la pièce,
+et le nombre se construit aussi avec vos voisins, et là il y a une asymétrie cachée.
+Quand vous attaquez,
+chacune de vos pièces collées à la cible ajoute toute sa force à l'assaut.
+Trois pièces, une seule règle d'or
+Mais quand vous défendez,
+chaque pièce amie à côté du défenseur n'ajoute que un, un seul point.
+Vous voyez ce que ça veut dire ?
+En attaque vos forces se cumulent pleinement, en défense elles ne font que rapiécer.
+L'attaque compose, la défense colmate, ce jeu,
+dans ses chiffres mêmes récompense celui qui prend l'initiative.
+Dernier détail de combat, le Vanguard a une fureur particulière.
+S'il utilise la totalité de ses quatre points de mouvement
+pour atteindre sa cible par le chemin le plus court,
+il gagne un point de force supplémentaire.
+C'est une pièce qui frappe d'autant plus fort qu'elle a pris de l'élan.
+Bon, c'est un peu compliqué tout ça et j'espère que vous m'avez suivi jusqu'ici,
+mais maintenant, une question qui se pose.
+Comment on gagne ?
+Le but n'est pas de capturer le roi, il n'y a pas de roi, le but c'est de traverser.
+Vous partez d'un bord, votre adversaire part du bord opposé,
+et vous foncez chacun vers l'autre côté.
+Une pièce termine quand elle atteint la dernière rangée et qu'il lui
+reste assez de mouvement pour faire un pas de plus hors du plateau.
+Elle sort et elle apporte son nombre de points de force à votre score.
+Et voici la règle qui retourne tout le reste.
+La partie ne dure pas jusqu'à épuisement ni...
+jusqu'au moment où toutes les pièces sortent
+puisque sinon le score serait toujours un nul.
+Elle s'arrête dès que deux pièces en tout ont traversé.
+Deux pièces.
+peu importe à qui elles appartiennent.
+Quand la deuxième pièce sort, on compte.
+Chaque joueur additionne la force des pièces qu'il a fait traverser,
+le plus haut score gagne.
+Ce n'est pas une guerre, c'est un sprint.
+Un sprint a deux arrivées seulement.
+Avec une exception, une seule.
+Si la toute première pièce à sortir du plateau,
+de n'importe quel camp, est un Sentinel.
+Alors c'est terminé sur le champ, victoire immédiate.
+Pas de calcul de points, le Sentinel qui traverse en premier, c'est la fin de la partie.
+Voilà, vous connaissez les règles sur le papier, ça peut paraître un peu compliqué,
+mais c'est précisément maintenant que le jeu va vraiment commencer.
+parce que ces quelques règles mises ensemble produisent
+quelque chose de bien plus retors qu'elles n'en ont l'air.
+Reprenons.
+Le but, c'est de traverser.
+Votre première intuition, forcément, c'est je prends ma pièce la plus rapide,
+l'Explorer, ses 5 points de mouvement et je fonce.
+Mais c'est exactement comme ça qu'on perd.
+Parce qu'en faisant traverser votre Explorer en premier,
+vous venez de déclencher le compte à rebours.
+Il ne reste qu'une seule arrivée.
+Et vous venez de l'offrir à votre adversaire.
+Il lui suffit de faire sortir n'importe quelle
+pièce plus forte que la vôtre et il gagne.
+Traverser en premier dans ce jeu, c'est souvent donner le dernier mot à l'autre.
+La course évidente est un piège.
+Et comprendre ça, c'est passer de débutants à joueurs, je pense,
+qui nous ramène à notre toute première image, le Sentinel.
+C'est la pièce qui offre la plus belle victoire du jeu,
+il traverse en premier et c'est gagné, point c'est tout.
+Mais c'est aussi la pièce la plus lente.
+Trois de mouvements sur un terrain accidenté.
+Quand la partie se joue sans bouger
+Alors voilà le paradoxe, votre meilleure arme est votre pièce la plus lente.
+Et le plus souvent, le Sentinel ne gagne pas la partie en traversant,
+il la gagne en menacant de traverser.
+Tant qu'il avance lentement vers le bord, l'adversaire ne peut pas l'ignorer.
+S'il l'ignore, il perd instantanément, donc il défend.
+il rappelle ses pièces, il s'occupe du Sentinel.
+Et pendant qu'ils s'en occupent, vos pièces rapides, elles peuvent avancer.
+Le Sentinel gagne du temps en restant une menace.
+C'est une pièce qui pèse sur tout le plateau sans tirer un seul coup.
+Exactement comme une menace de mat retardée aux échecs.
+Exactement comme je l'évoquais au tout début de cette vidéo.
+Et c'est là que la profondeur apparaît,
+parce qu'il n'y a pas une bonne stratégie, il y en a trois.
+Et elles se mangent l'une l'autre.
+La première, la course,
+vous misez sur vos pièces rapides pour sortir deux pièces avant l'adversaire.
+La force brute vous l'ignorez, vous cherchez la vitesse et c'est tout.
+Le Gambit Sentinel, vous poussez votre pièce la plus lente mais la plus décisive,
+vous transformez tout le plateau en champ de menace et vous forcez l'autre à réagir.
+Et enfin le blocage, vous renoncez à courir tout de suite, vous capturez,
+vous coupez les routes,
+vous volez du tempo à l'adversaire pour le forcer à casser sa course.
+aucune de ces trois stratégies ne gagne dans l'absolu
+et surtout c'est le terrain qui penche la balance.
+Un plateau plat est ouvert, la course devient terrible.
+Un plateau plein de montagnes.
+Le blocage et la menace prennent le dessus.
+Et comme le terrain change à chaque partie,
+Vous ne pouvez pas arriver avec un plan tout fait, vous devez lire le paysage.
+À chaque fois depuis zéro.
+C'est précisément ce que les échecs ont perdu.
+Et ce que ce jeu, lui, vous rend de force.
+Et laissez-moi vous montrer pourquoi ce jeu est plus profond qu'il n'y paraît.
+Voici un Explorer, avec un de force, la pièce la plus faible du plateau.
+Et voici un Vanguard adverse,
+2 fois plus fort, sur le papier l'Explorer n'a aucune chance.
+Sauf que l'Explorer est en hauteur, il attaque vers le bas.
+Ça lui donne 1 de force.
+Sa force passe à 2, le Vanguard est à 2.
+On pourrait dire que c'est une égalité, sauf que c'est l'attaquant qui l'emporte.
+La pièce la plus faible du jeu vient de détruire
+une pièce deux fois plus forte qu'elle, sans tricher.
+juste avec le terrain.
+C'est ça que je veux que vous reteniez, dans Traversal,
+aucune pièce n'est jamais condamnée d'avance.
+La position rebat tout.
+Autre cas, Le Sentinel, la pièce la plus puissante,
+avec trois de force, comment abattre ce colosse ?
+Pas seul, mais à deux.
+Un Explorer attaque...
+Et juste à côté de la cible, un Vanguard allié ajoute toute sa force à l'assaut.
+Un plus deux, ça fait trois et trois, ça suffit.
+À force égale, c'est l'attaquant qui l'emporte.
+Deux pièces assez faibles viennent de dévorer la plus forte du plateau.
+Et rappelez-vous l'asymétrie, en attaque les forces s'additionnent.
+C'est ça qui rend la meute mortelle.
+Et le terrain ne sert pas qu'à défendre, il déforme tout en permanence.
+Reprenez le Vanguard et sa fureur,
+son fameux bonus quand il dépense exactement 4
+points de mouvement pour atteindre sa cible.
+Sur terrain plat, ça veut dire 4 cases, c'est assez simple.
+Et souvenez-vous, le relief change le coût de chaque pas.
+Donc la portée de charge du Vanguard n'est pas un cercle.
+C'est une forme tordue et étirée vers les vallées,
+écrasée vers les sommets et elle change à chaque case du plateau.
+Un ennemi que vous croyez hors de portée peut soudain entrer
+dans votre ligne d'action juste parce qu'il a une pente entre vous deux.
+Calculer ça à l'œil sur un terrain neuf, partie après partie,
+c'est exactement le genre de profondeur qu'aucune
+théorie des ouvertures ne pourra jamais remplacer.
+Il n'y a rien à mémoriser, il n'y a qu'à comprendre.
+Mettez tout ça bout à bout et chaque tour devient une question impossible.
+Est-ce que j'avance ma course ?
+On risque de déclencher l'arrivée trop tôt.
+Est-ce que je capture cette pièce pour voler un tour à l'adversaire ?
+quitte à ralentir ma propre avancée.
+Est-ce que je pousse mon Sentinel pour le forcer à défendre ?
+Est-ce que je grimpe sur cette crête plus lente ?
+mais qui me donnera l'avantage de la hauteur pour les 3 prochains tours,
+chaque pièce que vous bougez, c'est une pièce que vous ne bougez pas ailleurs.
+Chaque point de mouvement dépensé en montagne,
+c'est un point de moins vers l'arrivée.
+La fameuse monnaie unique, vitesse contre puissance, vous la payez à chaque seconde.
+Et personne aujourd'hui ne connaît la bonne façon de jouer,
+déjà parce qu'il n'y a que très peu de joueurs actuellement,
+et je suis l'une des premières personnes à faire une vidéo sur ce jeu.
+Il n'y a donc pas de manuel, pas de base de données d'ouverture.
+2300 parties dans toute l'histoire du jeu,
+c'est un continent presque vierge à explorer.
+Maintenant, on peut revenir au nombre, le fameux nombre de l'intro,
+celui qui obsédait le créateur du jeu.
+Parce que derrière tout ce que je viens de dire,
+il y a une ambition mathématique un peu folle.
+Aux échecs, on parle du nombre de Shannon, 10 puissance 120.
+C'est en gros le nombre de parties d'échecs possibles.
+Un monde si grand qu'il dépasse de loin
+le nombre d'atomes dans l'univers observable.
+C'est ce gouffre qui fait la profondeur des échecs.
+Et le créateur de Traversal s'est posé une question simple et...
+démesurée, est-ce que je peux faire un jeu où le simple nombre
+de plateaux de départ possibles écrasse ce nombre-là.
+tellement de départ différents qu'aucune ouverture ne pourrait jamais être étudiée.
+Trop de possibilités pour que la mémoire serve à quoi que ce soit.
+Combien de plateaux existent ?
+Alors comment compter le nombre de paysages possibles ?
+Commençons petit comme lui.
+Si l'on prend un plateau avec une seule case,
+cette case pourrait en théorie prendre différentes hauteurs mais...
+Une bosse seule, c'est une bosse seule.
+Cette case, qu'elle soit à une hauteur extrême haute ou une hauteur extrême basse,
+ça reste un terrain plat.
+Il n'y a qu'un seul plateau possible avec une seule case.
+Passons maintenant à un plateau de 4 cases, 2 par 2.
+On applique la règle.
+2 cases voisines ne peuvent avoir un écart de hauteur supérieur à 2.
+On élimine les doublons par symétrie et on tombe sur 23 plateaux distincts.
+Si on fait un plateau de 3 par 3, 9 cases,
+on arrive à environ 20 000 possibilités différentes.
+Et un plateau de 4 par 4,
+on arrive à plus de 200 millions de possibilités pour un carré
+de seulement 16 cases et vous sentez l'explosion.
+Et le vrai plateau lui, et je le rappelle, il fait 10 par 10, soit 100 cases.
+L'estimation en extrapolant cette courbe est de l'ordre
+de 10 puissance 24 selon le créateur du jeu.
+1 suivi de 24 zéros et ce chiffre représente le nombre de paysages possibles
+et ici il y a une beauté que je vais absolument vous montrer. Naïvement,
+on pourrait dire, 100 cases, 5 hauteurs chacune, donc 5 puissance 100.
+Ça fait environ 8 x 10 puissance 69.
+Un nombre...
+Astronomique, sauf que c'est faux, parce que cette estimation,
+elle autorise des choses interdites.
+Une case à moins de 2, juste à côté d'une case à plus de 2,
+qui ferait un écart entre ces deux de 4 unités de hauteur.
+Mais vous en souvenez, notre règle de fabrication l'interdit.
+Cette toute petite règle,
+celle qu'on a posée plus tôt dans la vidéo, celle qui sculpte tout.
+Elle relie chaque case à sa voisine,
+et du coup le nombre de plateaux valides
+ne se calcule pas case par case indépendamment.
+Le nombre de possibilités à un endroit dépend de ce qu'il y a juste à côté.
+C'est une structure en chaîne récursive,
+c'est pour les curieux exactement le genre d'objet
+que les mathématiques appellent une matrice de transfert.
+La même famille de problèmes qu'on retrouve en physique
+statistique quand on compte des surfaces qui ondulent.
+Le créateur, lui,
+n'a pas trouvé de formule et il a fini par tout compter à la force brute.
+Alors, est-ce qu'il a réussi ?
+Est-ce que son nombre écrase le nombre de Shannon ?
+Eh bien non !
+10 puissance 24 c'est gigantesque mais face à 10 puissance 120 ça ne fait pas le poids.
+Pas du tout même.
+Et il l'écrit d'ailleurs avec une honnêteté désarmante,
+ces chiffres me semblent même trop grands.
+et il invite les gens à aller revérifier son code.
+Mais attendez, parce que cette comparaison,
+elle est un peu injuste, et c'est ça qui est intéressant.
+Le nombre de Shannon compte le nombre de parties possibles.
+Les suites de coups.
+Le créateur de Traversal lui n'a compté uniquement que les plateaux de départ,
+ou des points de départ qui sont figés.
+Or, le vrai arbre du jeu,
+c'est le nombre de plateaux multipliés par le nombre
+de parties possibles sur chacun d'eux.
+des millions de parties par plateau, fois 10 puissance 24 plateaux,
+là on parle plus du tout du même ordre de grandeur, là on dépasse tout.
+Donc l'échec n'est pas vraiment un échec.
+L'objectif réel n'a jamais été de battre un nombre.
+L'objectif c'était qu'on ne joue jamais deux fois la même partie.
+Et ça on peut dire que c'est atteint,
+vous pourriez jouer toute votre vie sans jamais revoir le même paysage.
+Mais en préparant cette vidéo, moi aussi je me suis pris au jeu,
+parce que la vérité c'est qu'on a...
+toujours pas le compte exact.
+Le créateur s'arrête à 16 cases, au-delà sa méthode prend trop de temps,
+même réécrite en C++ et ce n'est pas une question de puissance machine.
+Avec un cluster avec un ordinateur 100 fois plus rapide,
+le 10x10 resterait hors d'atteinte parce que sa méthode est mauvaise
+et génère tous les plateaux possibles un par un puis vérifier.
+C'est de la force pure, sans aucune astuce.
+Et la force ne suffit jamais en informatique
+quand les nombres commencent à exploser à ce point.
+Donc je me suis demandé s'il y avait une autre façon de regarder ce problème.
+Et en fait, il y a un outil en mathématiques ou plutôt une méthode
+qui est assez pertinente dans ce cas précis,
+c'est celle des encadrements.
+En fait, en mathématiques,
+il y a un élément qu'on n'arrive pas forcément à calculer de manière précise,
+mais qu'on peut enfermer entre deux autres éléments, un plus petit et un plus grand.
+Si eux sont calculables,
+tout de suite on se retrouve avec quelque chose de beaucoup
+plus intéressant parce qu'on arrive à avoir une idée précise
+avec un encadrement de cette valeur.
+Dans notre cas, ce qui va nous intéresser tout particulièrement,
+c'est avoir une valeur plancher.
+C'est-à-dire une valeur pour laquelle je suis sûr à 100% qu'elle
+se situe en dessous du chiffre que l'on cherche à calculer.
+Une valeur qui sera forcément inférieure.
+Et l'idée que j'ai eue pour faire cette valeur plancher,
+elle est assez simple, c'est de prendre ce même plateau de 100 cases
+mais de forcer cette fois-ci chacune d'elles
+à ne valoir que moins un, zéro ou plus un.
+Et dans ce cas là, deux voisines diffèrent alors au pire de deux.
+Et la règle, elle est toujours respectée.
+Si on considère tous les plateaux possibles
+avec nos règles initiales dans le jeu comme un ensemble.
+celui que je viens d'écrire avec les cases qui ne peuvent prendre que moins 1, 0 ou 1.
+En fait, ça va représenter.
+un sous-ensemble.
+En fait, les éléments que je viens de décrire,
+tous les plateaux avec des cellules uniquement comprises entre moins 1,
+0 et 1, ça représente un sous-ensemble de notre ensemble,
+donc on est sûr que c'est inférieur ou égal.
+Et celui-ci, il a une particularité,
+c'est que comme tous les cas sont forcés de respecter la fameuse règle d'abord,
+au maximum deux d'écart avec leurs voisines.
+Ici, c'est beaucoup plus simple à calculer.
+On n'a pas à prendre en compte tous les éléments compliqués,
+mais pour calculer ce nombre plancher,
+on va essayer d'être un peu rigoureux, comme le fait le créateur du jeu.
+un plateau qui est complètement plat donc avec une hauteur
+de 0 pour toutes les cellules en fait c'est le même
+qu'un plateau avec des valeurs 1 pour toutes les cellules.
+Il est juste soulevé d'un cran.
+Mais si vous regardez ce plateau, c'est exactement le même.
+Et en fait, si on veut vraiment compter le nombre de plateaux possibles,
+il faut pas les compter en double.
+Du coup, on s'interdit de compter deux fois tous les plateaux
+qui ne sont que des changements d'altitude d'autres plateaux.
+Alors ça fait beaucoup de fois le mot plateau, mais on va essayer de les compter.
+On a 3 choix par case, avec 100 cases, ce qui nous donne 3 puissances 100.
+environ 5 suivi de 47 zéros.
+Alors mathématiquement, c'est le nombre exact de combinaison.
+C'est-à-dire que pour 100 cases,
+si chacune a le choix entre moins 1, 0 et 1 en étant,
+complètement indépendantes, puisque comme je l'ai dit,
+les cellules auront dans tous les cas au maximum
+deux d'écart avec leurs voisines adjacentes,
+elles ne dépendront pas de ces dernières.
+Donc dans cette situation complètement indépendante,
+il y a très précisément 3 puissance 100 combinaisons.
+Mais comme je l'ai dit, dans notre cas,
+ce chiffre est bon mais imparfait parce qu'il faut en soustraire tous les doublons.
+Essayez d'imaginer un plateau complètement.
+là où toutes les cellules sont au niveau 0,
+sauf à un carré de 4 cellules au milieu qui sont au niveau 1.
+Maintenant imaginez un plateau où toutes les cellules sont au niveau 1,
+sauf à carré au milieu de 4 cellules de niveau 2.
+En fait, ces plateaux ont la même structure complètement plate,
+avec un carré surélevé de un seul cran.
+Pourtant, dans notre calcul des combinaisons,
+c'est compté comme deux plateaux différents.
+Mais nous, ce qui nous intéresse, c'est les structures.
+Deux joueurs ne verront pas la différence entre le premier et le deuxième.
+Donc ce qu'il faut, c'est trouver un moyen de soustraire tous ces doublons.
+Alors comment faire quand on a trop
+3 puissance 100 combinaisons pour soustraire les doublons.
+Alors, l'idée pour cette étape-là,
+c'est d'essayer de garder qu'une seule version par structure.
+Et pour faire plus simple, de ne garder que la version la plus basse
+à chaque fois et la version la plus basse c'est celle qu'on ne peut pas
+descendent d'un cran et pour savoir quelle
+structure on ne peut pas descendre d'un cran,
+c'est celle qui utilise au moins une fois la valeur minimale qu'on a autorisé.
+pour chaque cellule.
+Or, je vous le rappelle, nos cellules ont un choix, moins 1, 0 et 1.
+C'est à dire qu'un plateau avec une cellule moins 1, même s'il n'y en a qu'une seule.
+Il ne peut pas descendre d'un cran.
+Et vous allez me dire oui, il ne peut pas descendre d'un cran,
+mais il peut monter d'un cran.
+Imaginons, plateau complètement plat avec que des zéros et une cellule à moins 1.
+celui-ci il est en doublon si on imagine un plateau complètement
+plat avec toutes les cellules au niveau 1 et une cellule au niveau
+0 c'est les mêmes visuellement sauf que comme je vous l'ai dit on va enlever
+tous les plateaux qui ne prennent pas moins un.
+Et comment on fait pour enlever les plateaux qui prennent pas moins un ?
+Bah ça c'est simple.
+Tous ceux qui ne prennent pas cette valeur là,
+c'est tous ceux qui prennent les deux autres.
+Finalement ceux qui n'utilisent que 0 et plus 1.
+ce qui fait 2 choix par case avec 100 cases donc 2 puissance 100.
+Alors l'idée c'est de simplement de soustraire.
+3, puissance 100, moins 2, puissance 100.
+Et là c'est pas une estimation, c'est un retrait exact.
+Chaque structure n'est désormais comptée qu'une seule fois.
+Le résultat reste de l'ordre de 5 × 10 puissance 47.
+Et il nous reste une dernière chose à faire pour être tout à fait rigoureux.
+Exactement comme le créateur du jeu qui avait essayé de faire les calculs.
+Jusqu'ici on a retiré les doublons d'altitude,
+mais il reste un autre type de répétition, c'est les rotations.
+Un plateau et sa version tournée d'un quart de tour c'est la même structure,
+le même paysage vu sous un autre angle.
+Comme celui qui a fait le jeu dans son comptage
+considère ses 4 versions comme un seul et même plateau,
+pour rester cohérent avec lui, on doit faire pareil,
+de compter chaque structure qu'une seule fois, quelle que soit son orientation.
+Et pour enlever les rotations sans se tromper,
+on n'a pas le droit de diviser bêtement par 4.
+La bonne méthode va compter pour chaque rotation les plateaux
+qu'elle laisse inchangés puis on fait la moyenne.
+C'est une astuce de dénombrement qui s'appelle
+le lemme de Burnside en mathématiques,
+et je vais vous passer les détails parce qu'on a fait assez de maths pour le moment.
+le résultat exact est environ 1,3 fois 10 puissance 47
+et en fait on se rend compte que ce chiffre Il est vertigineux.
+On est bien au-delà des 10 puissance 24 qui avaient été estimés plus tôt.
+Mais en partant de ce résultat-là,
+on se rend compte que cette simple valeur plancher,
+qui je le rappelle, se base sur un certain sous-ensemble qui limite le plateau.
+à des reliefs et des vallées assez peu marqués et déjà tellement grands.
+et on pourrait s'amuser à calculer une valeur
+plafond mais ce n'est pas le plus important ici,
+moi ce que je voulais montrer c'est que Pour moi ce chiffre
+il était largement sous-évalué et on en a la preuve maintenant.
+Alors certes on atteint toujours pas le nombre de Shannon
+mais le plus important c'est qu'on a une
+quantité de plateaux possibles au début de chaque partie qui est complètement folle.
+Ce jeu de plateaux, dessiné par une seule personne,
+se trouve mine de rien à la frontière d'un objet mathématique sérieux.
+Une question qu'on étudie depuis longtemps en physique statistique.
+Le créateur cherchait à fabriquer un jeu impossible à mémoriser.
+Il a, sans le vouloir, écrit une équation
+qui appartient à un domaine de recherche actif.
+Voilà ce qui me touche dans cette histoire.
+Un type rêve d'un atelier de menuiserie en 2015,
+dix ans plus tard, son jeu en ligne compte 656 joueurs,
+Et le simple fait de compter ses plateaux nous emmène en physique des surfaces,
+la profondeur de ce jeu n'est pas que dans ses règles,
+elle est aussi en filigrane dans les mathématiques qu'il convoque sans le savoir.
+Et revenons à notre Sentinel du début.
+Elle est à 3 cases du bord, une menace immobile qui plie tout le plateau.
+Ce que ce jeu a compris, je crois,
+c'est que la profondeur ne vient pas de la complexité des règles.
+Elle vient du fait qu'on ne peut pas tricher avec la mémoire.
+À chaque partie, un monde neuf.
+À chaque partie, il faut penser.
+Et le plus beau, c'est que tout reste à découvrir.
+650 joueurs, je le répète, je n'arrive même pas à croire que c'est possible.
+pas de théorie d'ouverture, pas de manuel, des coups parfaits,
+personne ne sait encore quelle est la meilleure façon de jouer.
+C'est un tout nouveau jeu avec une profondeur énorme.
+Peut-être que la stratégie qui domine tout n'a même pas encore été trouvée,
+et elle le sera peut-être par vous.
+Ça peut être une alternative excellente aux échecs pour ceux
+Et après ?
+qui sont passionnés de ce jeu mais qui veulent parfois tenter d'autres choses.
+Alors si tout ça vous a parlé, allez-y faire un tour,
+jouer quelques parties, c'est gratuit,
+perdez bêtement comme moi en faisant traverser votre Explorer un peu trop tôt.
+Et puis, un jour, vous lirez un plateau d'un seul coup d'œil.
+Vous verrez la crête qu'il faut tenir, le couloir qu'il faut couper,
+le moment exact où votre Sentinel doit cesser
+d'être une pièce pour devenir une menace.
+Vous découvrirez peut-être quelque chose que personne n'a encore
+vu, et ça, aux échecs, ça n'arrive plus depuis bien longtemps.
+J'espère très sincèrement que cette vidéo vous aura plu.
+Je mettrai en description le lien vers le site pour ceux qui veulent aller y jouer.
+C'est gratuit, vous pouvez faire un compte.
+Vous avez un moyen d'échanger avec le créateur
+aussi si vous avez de retour et n'hésitez pas à me
+dire en commentaire si ça vous a plu et on se retrouve
+très bientôt pour la prochaine vidéo.

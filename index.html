@@ -137,9 +137,17 @@
       <footer class="menu-foot">
         <button class="link-btn" id="how-btn">How to play</button>
       </footer>
+      <!-- L'autre jeu. Une icone dans un coin, pas une tuile sur le plateau: le plateau du menu
+           ne porte que des facons de jouer au quoridor, et y poser un second jeu le ferait lire
+           comme un mode de plus. Dans #menu, donc elle disparait des qu'on entre en partie. -->
+      <a class="corner-link" href="supertictactoe/" title="Super Tic-Tac-Toe" aria-label="Super Tic-Tac-Toe">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M9 3.5v17M15 3.5v17M3.5 9h17M3.5 15h17"/></svg>
+      </a>
     </section>
 
     <!-- Appearance -->
+
+
     <section id="appearance" class="screen sheet">
       <button class="back-btn" id="look-back" aria-label="Back to menu">
         <svg class="back-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
@@ -203,10 +211,17 @@
           </div>
         </section>
         <section class="look-row">
-          <h3 class="look-head">Sound</h3>
+          <h3 class="look-head">Effects</h3>
           <div class="look-opts">
-            <button class="look-opt" data-look="sound" data-value="on"><span class="look-sw look-snd"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9v6h4l5 4V5L9 9H5z" fill="currentColor" stroke="none"/><path d="M17 9a4 4 0 0 1 0 6"/></svg></span><span class="look-label">On</span></button>
-            <button class="look-opt" data-look="sound" data-value="off"><span class="look-sw look-snd"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9v6h4l5 4V5L9 9H5z" fill="currentColor" stroke="none"/><path d="M17 10l4 4M21 10l-4 4"/></svg></span><span class="look-label">Off</span></button>
+            <button class="look-opt" data-look="sfx" data-value="on"><span class="look-sw look-snd"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9v6h4l5 4V5L9 9H5z" fill="currentColor" stroke="none"/><path d="M17 9a4 4 0 0 1 0 6"/></svg></span><span class="look-label">On</span></button>
+            <button class="look-opt" data-look="sfx" data-value="off"><span class="look-sw look-snd"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9v6h4l5 4V5L9 9H5z" fill="currentColor" stroke="none"/><path d="M17 10l4 4M21 10l-4 4"/></svg></span><span class="look-label">Off</span></button>
+          </div>
+        </section>
+        <section class="look-row">
+          <h3 class="look-head">Music</h3>
+          <div class="look-opts">
+            <button class="look-opt" data-look="music" data-value="on"><span class="look-sw look-snd"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.4"/><circle cx="16.5" cy="16" r="2.4"/></svg></span><span class="look-label">On</span></button>
+            <button class="look-opt" data-look="music" data-value="off"><span class="look-sw look-snd"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.4"/><circle cx="16.5" cy="16" r="2.4"/><path d="M3.5 3.5l17 17" stroke-width="2"/></svg></span><span class="look-label">Off</span></button>
           </div>
         </section>
           <button class="link-btn" id="look-reset">Reset to defaults</button>
@@ -565,10 +580,6 @@
         </aside>
       </div>
       <div class="tray-hint" id="tray-hint">drag a wall onto the board, or click one to pick it up · Space to rotate</div>
-      <!-- The music toggle is not a move, so it sits out of the action rail entirely: bottom
-           right, no border, faint until you go looking for it. It lives inside the game
-           screen so it comes and goes with the board rather than following you to the menu. -->
-      <button class="music-fab" id="music-btn" title="Music" aria-label="Music on or off" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="16.5" cy="16" r="2.6"/><!-- La barre qui dit coupe. Doublee: un trait large de la couleur du fond passe dessous pour      detacher l oblique des notes, sans quoi les trois se melangent a 18 px. --><line class="mf-slash mf-slash-halo" x1="3.5" y1="3.5" x2="20.5" y2="20.5"/><line class="mf-slash" x1="3.5" y1="3.5" x2="20.5" y2="20.5"/></svg></button>
     </section>
 
     <!-- Tournament setup (card) -->
@@ -632,7 +643,7 @@
             <div class="setup-label">Game settings</div>
             <div class="settings-host" id="tour-settings"></div>
           </div>
-          <button class="btn primary big" id="tp-start" disabled>Start tournament</button>
+          <button class="btn primary big not-ready" id="tp-start">Start tournament</button>
         </div>
       </div>
     </section>
@@ -783,6 +794,10 @@
     <div id="toast" class="toast"></div>
     <div class="version">v3.2</div>
   </main>
+  <!-- Le bouton de musique vit en dehors des ecrans: il etait dans #game et disparaissait donc
+       des qu'on quittait le plateau, alors que la musique, elle, joue aussi sur le menu. Il est
+       fixe, donc sa position dans le document ne change rien a l'affichage. -->
+  <button class="music-fab" id="music-btn" title="Music" aria-label="Music on or off" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="16.5" cy="16" r="2.6"/><!-- La barre qui dit coupe. Doublee: un trait large de la couleur du fond passe dessous pour      detacher l oblique des notes, sans quoi les trois se melangent a 18 px. --><line class="mf-slash mf-slash-halo" x1="3.5" y1="3.5" x2="20.5" y2="20.5"/><line class="mf-slash" x1="3.5" y1="3.5" x2="20.5" y2="20.5"/></svg></button>
 
   <script src="bg.js"></script>
   <script src="rules.js"></script>
@@ -793,6 +808,7 @@
   <script src="path/netweights.js"></script>
   <script src="path/engine.js"></script>
   <script src="path/book.js"></script>
+  <script src="path/bookplay.js"></script>
   <script src="path/openings.js"></script>
   <script src="path/explain.js"></script>
   <script src="path/lessons.js"></script>

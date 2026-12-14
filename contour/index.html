@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Contour — a race across broken ground</title>
+  <meta name="description" content="Contour is a two-player race across a 10x10 landscape of hills and valleys, where distance is measured in effort rather than squares." />
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg" />
+  <!-- Le theme est pose AVANT le premier rendu, sinon la page clignote en clair puis en sombre. -->
+  <script>
+    (function () {
+      try {
+        var L = JSON.parse(localStorage.getItem('detour_look') || '{}');
+        for (var k in L) if (L[k]) document.documentElement.dataset[k] = L[k];
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="contour.css" />
+  <!-- Three.js, version epinglee. Le site charge deja PeerJS et ses polices de la meme facon. -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.min.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="bg" aria-hidden="true"></canvas>
+
+  <main id="app">
+    <!-- ============================ le menu ============================ -->
+    <section id="ctr-menu" class="screen sheet is-active">
+      <a class="back-btn" id="ctr-back" href="../" aria-label="Back to Detour">
+        <svg class="back-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+        <span>Detour</span>
+      </a>
+
+      <div class="online-panel setup-panel ctr-panel">
+        <h2 class="panel-title">Contour</h2>
+        <p class="panel-lead">A race across broken ground. Distance is measured in effort, not squares — and the board is new every game.</p>
+
+        <div class="ctr-row">
+          <span class="ctr-label">Landscape</span>
+          <div class="seg" id="ctr-terrain" role="group" aria-label="Landscape"></div>
+        </div>
+
+        <div class="ctr-row">
+          <span class="ctr-label">Seed</span>
+          <span class="ctr-seedrow">
+            <input id="ctr-seed" class="text-input" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="Board seed" />
+            <button class="btn" type="button" id="ctr-reroll">New board</button>
+          </span>
+        </div>
+
+        <div class="ctr-actions">
+          <button class="btn primary" type="button" id="ctr-play">Two players</button>
+          <button class="link-btn" type="button" id="ctr-how" aria-expanded="false">How to play</button>
+          <button class="link-btn" type="button" id="ctr-config">Settings</button>
+        </div>
+
+        <div class="ctr-how" id="ctr-howto" hidden>
+          <p><b>Every square has a height.</b> Stepping onto level ground costs 1 movement. Any change in height costs the difference plus 1 — and going down costs exactly as much as going up. A cliff is a cliff in both directions.</p>
+          <p><b>The shape of a piece is its rule.</b> Count the sides of its base for movement, the points on its top for strength. They always add to 6: fast pieces are weak, strong pieces are slow.</p>
+          <p><b>Combat is arithmetic, not luck.</b> Ties go to the attacker, and an attack you would lose is simply not allowed. Attacking from higher ground than you started the turn on adds 1; from lower ground, subtract 1. Your pieces touching the target add their full strength; the defender's neighbours add only 1 each.</p>
+          <p><b>You win by crossing, not by killing.</b> Reach the far edge with a spare movement point and step off, scoring your strength. The game stops the moment the <em>second</em> piece crosses, whoever owns them — so crossing first often hands the last word to your opponent. If a Sentinel is the first piece off, its owner wins outright.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================ la partie ============================ -->
+    <section id="ctr-game" class="screen ctr-screen">
+      <div class="ctr-hud">
+        <span class="ctr-side" id="ctr-p0"></span>
+        <span class="ctr-status" id="ctr-status"></span>
+        <span class="ctr-side" id="ctr-p1"></span>
+      </div>
+      <div class="ctr-stage">
+        <canvas id="ctr-canvas"></canvas>
+      </div>
+      <div class="ctr-bar">
+        <button class="btn" type="button" id="ctr-view">Reset view</button>
+        <button class="btn" type="button" id="ctr-set">Settings</button>
+        <button class="btn" type="button" id="ctr-again">New game</button>
+        <button class="btn" type="button" id="ctr-quit">Leave</button>
+      </div>
+    </section>
+
+    <!-- Un seul panneau de reglages, ouvert depuis le menu comme depuis la partie. -->
+    <div class="overlay" id="ctr-cfg">
+      <div class="overlay-card cfg-card">
+        <h2>Table &amp; pieces</h2>
+        <div class="cfg-rows" id="ctr-cfg-rows"></div>
+        <div class="overlay-actions">
+          <button class="btn primary" type="button" id="ctr-cfg-close">Done</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="../bg.js"></script>
+  <!-- Les regles sont un script classique: elles doivent exister avant le module, qui lit
+       window.CONTOUR. Les modules sont differes, donc l'ordre est garanti. -->
+  <script src="rules.js"></script>
+  <script type="module" src="ui.js"></script>
+</body>
+</html>

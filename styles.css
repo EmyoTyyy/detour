@@ -572,6 +572,9 @@ body::after {
   font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
+  /* Celui de Super Tic-Tac-Toe est un <a> -- il quitte la page -- et tous les autres sont des
+     <button>. Sans ca le navigateur lui souligne son texte et il ne ressemble plus aux autres. */
+  text-decoration: none;
   transition: background .18s var(--ease), box-shadow .18s var(--ease), color .18s var(--ease), transform .18s var(--spring);
 }
 .back-btn:hover { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, var(--line)); }
@@ -1051,6 +1054,14 @@ body::after {
     height: 30px;
   }
   .music-fab svg { width: 16px; height: 16px; }
+
+  /* Le bouton flotte desormais au-dessus de TOUS les ecrans et plus seulement du plateau, donc
+     il peut tomber sur un controle. Partout ou l'on peut faire defiler ce n'est qu'un instant:
+     on s'en ecarte. Le bas de page, lui, est un mur -- ce qui finit dessous y reste. Les ecrans
+     qui defilent se reservent donc sa hauteur en fin de page. Le plateau est exclu: sa mise en
+     page ne defile pas et lui garde deja ce coin. */
+  .sheet { padding-bottom: calc(18px + 40px + env(safe-area-inset-bottom)); }
+  #menu { padding-bottom: calc(40px + 40px + env(safe-area-inset-bottom)); }
 }
 
 .status {
@@ -1424,7 +1435,11 @@ body::after {
 .wall {
   position: relative;
   z-index: 2;
-  border-radius: var(--r-wall);
+  /* Un rayon FIXE devient une pastille des que le mur est mince. L'epaisseur d'un mur est --gap,
+     soit 22 % d'une case: sur un telephone cela fait six ou sept pixels, et 3 px de rayon a chaque
+     coin arrondissait les bouts en entier. Le rayon est donc plafonne par l'epaisseur -- le meme
+     coin net sur un grand ecran, et un coin, non une pastille, sur un petit. */
+  border-radius: min(var(--r-wall), calc(var(--gap) * 0.28));
 }
 .wall { background: var(--pc); }
 
@@ -2917,3 +2932,276 @@ body::after {
 .rv-back-game[hidden] { display: none; }
 .mv-cell.mv-branch { color: var(--accent); font-style: italic; }
 @media (prefers-reduced-motion: reduce) { #game.exploring .board { transition: none; } }
+
+/* Un bouton qui ne peut pas encore agir. Il n'est PAS `disabled`: desactive, il n'emettrait aucun
+   evenement, donc l'appui resterait sans reponse et sans explication. Il garde donc son clic et
+   dit ce qui manque; seule son allure annonce qu'il n'est pas pret. */
+.btn.not-ready {
+  opacity: .5;
+  box-shadow: none;
+}
+.btn.not-ready:hover { opacity: .62; }
+
+/* ============================================================
+   Super Tic-Tac-Toe
+   ------------------------------------------------------------
+   Un second jeu sur la meme page. Il reprend les couleurs et les surfaces du premier -- c'est le
+   meme site, pas un module colle dessus -- mais sa geometrie n'a rien a voir: neuf plateaux dans
+   un plateau, et le plus important a montrer n'est pas une piece, c'est OU l'on a le droit de
+   jouer. D'ou le poids mis sur le surlignage plutot que sur les marques.
+   ============================================================ */
+
+.sttt-screen { flex-direction: column; align-items: center; justify-content: center; padding: 14px; }
+/* `max-width: 640px` seul ne protege de rien: c'est un plafond, pas un plancher, et un enfant
+   qui reclame plus large pousse quand meme. D'ou le `min(...)` et le `min-width: 0`, qui
+   autorisent la colonne a RETRECIR -- sans quoi la largeur intrinseque de la ligne d'etat
+   devenait celle de la page et le plateau sortait par la droite sur telephone. */
+.sttt-wrap {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  width: 100%; max-width: min(640px, 100%); min-width: 0;
+}
+
+.sttt-hud {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; width: 100%; max-width: 100%; min-width: 0; min-height: 34px;
+  flex-wrap: wrap;
+}
+.sttt-who {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-weight: 600; color: var(--muted);
+  padding: 4px 10px; border-radius: 999px; border: 1px solid transparent;
+  white-space: nowrap;
+  transition: color .18s var(--ease), border-color .18s var(--ease), background .18s var(--ease);
+}
+#sttt-p0 { color: var(--me); }
+#sttt-p1 { color: var(--opp); }
+/* Le trait ne se lit pas a la couleur seule: les deux camps sont deja colores en permanence.
+   C'est le cerne et le fond qui disent a qui de jouer. */
+.sttt-who.on { border-color: currentColor; background: color-mix(in srgb, currentColor 12%, transparent); }
+.sttt-who.won { border-color: currentColor; background: color-mix(in srgb, currentColor 22%, transparent); }
+.sttt-status { flex: 1 1 0; min-width: 0; text-align: center; color: var(--muted); font-size: .92rem;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Le grand plateau. Un carre, quoi qu'il arrive: une grille de neuf qui s'etire devient illisible
+   parce que les trois niveaux de trait (case, plateau, jeu) cessent d'etre paralleles. */
+.sttt-board {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 8px;
+  width: min(100%, 72vh, 620px);
+  aspect-ratio: 1 / 1;
+  padding: 8px;
+  background: var(--line);
+  border-radius: 12px;
+}
+.sttt-sq {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 2px;
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 3px;
+  border: 2px solid transparent;
+  transition: border-color .16s var(--ease), background .16s var(--ease), opacity .16s var(--ease);
+}
+/* Le plateau ou l'on DOIT jouer. C'est l'information la plus utile de l'ecran, donc elle est
+   portee par trois choses a la fois -- le cerne, le fond et la lueur -- et pas par la seule
+   couleur d'accent, que l'oeil perd au milieu de neuf cadres. */
+.sttt-sq.sttt-open {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+/* Envoye sur un plateau plein: tout est ouvert. Les marquer tous comme "le" plateau impose
+   mentirait, donc c'est un signe plus discret, repete partout. */
+.sttt-sq.sttt-anyopen { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.sttt-sq.sttt-shut { opacity: .55; }
+.sttt-sq.own0 { background: color-mix(in srgb, var(--me) 14%, var(--surface)); }
+.sttt-sq.own1 { background: color-mix(in srgb, var(--opp) 14%, var(--surface)); }
+
+/* La marque du plateau gagne, posee par-dessus les neuf cases. Elle doit se lire d'un coup d'oeil
+   -- c'est elle qui porte la partie -- sans effacer les cases, qui restent jouables ici. */
+.sttt-own {
+  position: absolute; inset: 0;
+  /* Un rond DESSINE, pas le caractere rond. Le caractere posait trois problemes a la fois: il
+     occupe une fraction de son cadran, donc il restait petit; son trait est celui de la fonte,
+     donc epais; et il repose sur une ligne de base, donc le centrer centre sa ligne et pas le
+     cercle -- il sortait haut et a gauche. Un cercle en SVG se place et s'epaissit au trait. */
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .16s var(--ease);
+}
+.sttt-own.on { opacity: 1; }
+.sttt-own svg { display: block; width: 100%; height: 100%; }
+.sttt-sq.own0 .sttt-own { color: color-mix(in srgb, var(--me) 38%, transparent); }
+.sttt-sq.own1 .sttt-own { color: color-mix(in srgb, var(--opp) 38%, transparent); }
+/* Les coups d'un plateau deja pris s'effacent sans disparaitre: ils restent jouables, donc on
+   doit pouvoir lire quelles cases sont libres, mais ils ne disputent plus la lecture d'ensemble. */
+.sttt-sq.own0 .sttt-cell, .sttt-sq.own1 .sttt-cell { opacity: .45; }
+.sttt-sq.own0 .sttt-cell.last, .sttt-sq.own1 .sttt-cell.last { opacity: .8; }
+
+.sttt-cell {
+  display: flex; align-items: center; justify-content: center;
+  padding: 0; margin: 0;
+  border: 0; border-radius: 4px;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  color: var(--muted);
+  font-size: min(4.6vw, 26px); line-height: 1; font-weight: 700;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background .12s var(--ease), transform .12s var(--ease);
+}
+.sttt-cell.p0 { color: var(--me); }
+.sttt-cell.p1 { color: var(--opp); }
+/* Une case qui n'est pas offerte: elle garde son clic -- il explique le refus -- mais rien dans
+   son allure ne la propose. */
+.sttt-cell.shut { cursor: default; }
+.sttt-cell.shut:not(.p0):not(.p1) { background: color-mix(in srgb, var(--bg) 25%, transparent); }
+.sttt-sq.sttt-open .sttt-cell:not(:disabled):hover,
+.sttt-sq.sttt-anyopen .sttt-cell:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+/* Le dernier coup joue. Sans lui, un coup arrive par le reseau ou pose par la machine apparait
+   quelque part dans quatre-vingt-une cases et il faut le chercher. */
+.sttt-cell.last { box-shadow: inset 0 0 0 2px currentColor; }
+.sttt-board.sttt-over .sttt-cell { cursor: default; }
+
+.sttt-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.sttt-code { font-family: var(--mono, monospace); letter-spacing: .12em; color: var(--muted); }
+
+/* Le menu du jeu, qui EST un morpion.
+   Les traits sont ceux d'un morpion dessine a la main: deux verticales et deux horizontales, et
+   RIEN autour. C'est ce qui distingue le dessin d'une grille de cartes -- un cadre exterieur en
+   ferait un tableau. Ils sont portes par les bordures des cases centrales, donc ils suivent la
+   grille sans element en plus. */
+.sttt-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  /* Des rangees EGALES, pas des rangees qui suivent leur contenu. Le champ de code rendait la
+     rangee du milieu plus haute que les deux autres, et un morpion dont les traits ne sont pas
+     a intervalles reguliers ne se lit plus comme un morpion. */
+  grid-auto-rows: 1fr;
+  /* QUATRE TRAITS, et rien d'autre. Pas d'ecart, pas de fond, pas de marge: des cases pleines
+     separees par des intervalles font un pave raye, pas un morpion. Un morpion, c'est du vide
+     sur lequel on a tire deux traits dans un sens et deux dans l'autre. Les traits sont portes
+     par les cases elles-memes, donc ils tombent exactement au tiers et aux deux tiers. */
+  gap: 0;
+  padding: 0;
+  background: none;
+  width: 100%;
+  margin: 6px 0 2px;
+}
+.sttt-grid > :nth-child(3n+1), .sttt-grid > :nth-child(3n+2) { border-right: 6px solid var(--line); }
+.sttt-grid > :nth-child(-n+6) { border-bottom: 6px solid var(--line); }
+.sg-cell {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  gap: 3px;
+  /* Sans ca une case de grille ne descend jamais sous la largeur de son contenu: la rangee du
+     bas, qui porte un champ de code et un bouton, imposait sa largeur aux trois colonnes et le
+     panneau sortait de l'ecran sur telephone. */
+  min-width: 0;
+  overflow-wrap: anywhere;
+  min-height: 92px;
+  padding: 14px 15px;
+  text-align: left;
+  /* Sept des neuf cases sont des <button>, et un bouton ne reprend pas la police de la page:
+     elles sortaient en Arial 13.3 pendant que la case "Join a room", qui est un <form>, sortait
+     dans la police du site. Le reste de la feuille habille ses boutons un par un, celle-ci avait
+     ete oubliee. */
+  font: inherit;
+  /* La case porte les traits, pas le bouton: le bouton est pose DEDANS, en retrait. Un bouton
+     qui irait jusqu'au trait le collerait, et neuf cases pleines bord a bord redeviennent un
+     pave raye. Le retrait laisse un couloir vide de chaque cote de chaque trait. */
+  position: relative;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  cursor: pointer;
+}
+/* Le bouton lui-meme: meme habillage que les tuiles du menu du site. */
+.sg-cell:not(.sg-mark)::before {
+  content: ''; position: absolute; inset: 5px;
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  transition: background .15s var(--ease), box-shadow .15s var(--ease);
+  pointer-events: none;
+}
+/* Survol: le bord d'attaque s'allume, comme sur une tuile du menu. */
+.sg-cell:not(.sg-mark):hover::before { background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--line), inset 4px 0 0 var(--accent); }
+.sg-cell:not(.sg-mark):active::before { box-shadow: inset 0 0 0 1px var(--accent), inset 4px 0 0 var(--accent); }
+.sg-cell:not(.sg-mark):focus-visible::before { background: var(--surface-3); }
+/* Le fond est un pseudo-element positionne, donc il se peint APRES le texte, qui ne l'est pas.
+   Sans ca le bouton recouvre son propre libelle. */
+.sg-cell > * { position: relative; }
+.sg-name { font-weight: 600; }
+.sg-note { font-size: .8rem; color: var(--muted); font-weight: 400; line-height: 1.25; }
+.sg-joinrow { display: flex; gap: 5px; width: 100%; margin-top: 6px; }
+.sg-joinrow .code-input { flex: 1 1 0; min-width: 0; text-align: center; padding: 8px 6px; font-size: .95rem; }
+.sg-joinrow .qj-go { flex: 0 0 auto; padding: 0 11px; }
+/* Les deux cases qui ne sont pas des boutons: elles finissent le dessin, et rien dans leur
+   allure ne doit inviter a cliquer. */
+.sg-mark {
+  align-items: center; justify-content: center;
+  font-size: 2rem; cursor: default; pointer-events: none;
+  color: color-mix(in srgb, var(--muted) 40%, transparent);
+}
+.sg-mark.sg-x { color: color-mix(in srgb, var(--me) 34%, transparent); }
+.sg-mark.sg-o { color: color-mix(in srgb, var(--opp) 34%, transparent); }
+
+.sttt-panel { min-width: 0; }
+/* Le pied du menu, comme celui du site: pose sous le plateau et centre dessous. */
+.sttt-foot { align-self: center; margin-top: 12px; }
+.sttt-how { margin-top: 10px; color: var(--muted); font-size: .9rem; line-height: 1.5;
+  text-align: left; max-width: 52ch; align-self: center; }
+.sttt-how p { margin: 0 0 8px; }
+.sttt-how b { color: var(--text); }
+
+/* L'autre jeu, depuis le menu du site: une icone dans un coin, pas une tuile. Meme discretion
+   que le bouton de musique -- faible au repos, nette quand on la cherche -- parce que les deux
+   repondent a la meme sorte de question: quelque chose qui n'est pas la partie en cours.
+   En haut a gauche: le coin y est vide aux deux largeurs (la marque du menu est centree a 106
+   sur telephone, posee a 180 sur grand ecran) et le bouton de musique garde le bas a lui. */
+.corner-link {
+  /* Posee dans la page, pas collee a l'ecran: elle reste au coin haut gauche du menu et s'en
+     va avec lui quand on defile. Un flottant au meme endroit volait le coin de la tuile qui
+     passait dessous, et un doigt qui vise une tuile se retrouvait sur un autre jeu. Le repere
+     est #app, le seul ancetre positionne, qui commence au coin de la page. */
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  top: max(12px, env(safe-area-inset-top));
+  z-index: 40;
+  width: 34px; height: 34px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--muted); opacity: .38;
+  border-radius: 8px;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity .18s var(--ease), color .18s var(--ease);
+}
+.corner-link svg { width: 19px; height: 19px; display: block; }
+.corner-link:hover, .corner-link:focus-visible { opacity: 1; color: var(--accent); }
+
+@media (max-width: 760px) {
+  .sg-cell { min-height: 76px; padding: 10px 8px; }
+  .sg-note { font-size: .74rem; }
+  .sg-mark { font-size: 1.5rem; }
+  /* Un tiers d'un telephone ne tient pas un champ ET un bouton cote a cote. */
+  .sg-joinrow { flex-direction: column; gap: 4px; }
+  .sg-joinrow .code-input { padding: 8px 4px; letter-spacing: .08em; font-size: .9rem; }
+  .sg-joinrow .qj-go { width: 100%; padding: 6px 0; }
+  .corner-link { left: max(4px, env(safe-area-inset-left)); top: max(4px, env(safe-area-inset-top)); width: 30px; height: 30px; }
+}
+
+@media (max-width: 760px) {
+  .sttt-board { width: min(100%, 60vh); gap: 6px; padding: 6px; }
+  .sttt-sq { gap: 2px; padding: 2px; }
+  .sttt-hud { font-size: .88rem; row-gap: 4px; }
+  .sttt-who { padding: 3px 7px; gap: 5px; }
+  /* Les deux pastilles ne retrecissent pas (un nom coupe en deux ne se lit pas), donc c'est la
+     ligne d'etat qui passe dessous. Elle est la seule des trois a pouvoir changer de place sans
+     rien perdre, et sur un telephone les trois cote a cote ne tiennent pas. */
+  .sttt-status { order: 3; flex: 1 0 100%; text-align: left; }
+}

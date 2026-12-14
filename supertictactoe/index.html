@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Super Tic-Tac-Toe — Detour</title>
+  <meta name="description" content="Nine small boards in one. Win three in a row to take a board, three boards in a row to take the game — and the square you play sends your opponent to the matching board." />
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg" />
+  <meta name="theme-color" content="#f4efe5" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0b0e14" media="(prefers-color-scheme: dark)" />
+  <script>
+    // Inline and first, so the page is never painted in the wrong theme and then corrected.
+    // Same storage as the main site, so the look you chose there is the look you get here.
+    try {
+      var L = JSON.parse(localStorage.getItem('detour_look') || '{}');
+      var d = document.documentElement.dataset;
+      if (L.theme === 'light' || L.theme === 'dark') d.theme = L.theme;
+      ['palette', 'shape', 'pawn', 'board'].forEach(function (k) { if (L[k]) d[k] = L[k]; });
+    } catch (e) {}
+  </script>
+  <meta property="og:title" content="Super Tic-Tac-Toe" />
+  <meta property="og:description" content="Nine small boards in one, and the square you play decides where your opponent must answer." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
+</head>
+<body>
+  <canvas id="bg" data-marks aria-hidden="true"></canvas>
+  <main id="app">
+    <!-- ============================================================
+         Super Tic-Tac-Toe. Un second jeu, pas une variante du premier: ses propres ecrans, ses
+         propres fichiers (sttt/), et rien de commun avec le quoridor au-dela de la page elle-meme.
+         ============================================================ -->
+    <section id="sttt-menu" class="screen sheet is-active">
+      <a class="back-btn" id="sttt-back" href="../" aria-label="Back to Detour">
+        <svg class="back-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+        <span>Detour</span>
+      </a>
+      <div class="online-panel setup-panel sttt-panel">
+        <h2 class="panel-title">Super Tic-Tac-Toe</h2>
+      <!-- Le menu EST un morpion. Le site fait deja cela pour le quoridor -- son menu est un
+           plateau, avec des murs dans les intervalles -- et un second jeu qui arrive avec une
+           liste de boutons aurait l'air d'un formulaire pose a cote. Neuf cases: trois machines,
+           trois facons de jouer a deux, et la derniere rangee qui finit le dessin. -->
+      <div class="sttt-grid" id="sttt-grid">
+        <button class="sg-cell " type="button" data-level="0">
+          <span class="sg-name">Easy</span>
+          <span class="sg-note">plays at random</span>
+        </button>
+        <button class="sg-cell " type="button" data-level="1">
+          <span class="sg-name">Medium</span>
+          <span class="sg-note">looks one move ahead</span>
+        </button>
+        <!-- Les marques ne sont pas des boutons: ce sont les cases deja jouees du dessin.
+             Semees parmi les six options (places 2, 3 et 7), pas rangees en bloc au fond --
+             un morpion en cours a des marques un peu partout. Elles ne forment ni rangee, ni
+             colonne, ni diagonale, et les boutons gardent leur ordre de lecture. -->
+        <span class="sg-cell sg-mark sg-x" aria-hidden="true">✕</span>
+        <span class="sg-cell sg-mark sg-o" aria-hidden="true">◯</span>
+        <button class="sg-cell " type="button" data-level="2">
+          <span class="sg-name">Hard</span>
+          <span class="sg-note">searches ahead</span>
+        </button>
+        <button class="sg-cell " type="button" id="sttt-two">
+          <span class="sg-name">Two players</span>
+          <span class="sg-note">one screen, in turn</span>
+        </button>
+        <button class="sg-cell " type="button" id="sttt-host">
+          <span class="sg-name">Play a friend</span>
+          <span class="sg-note">share a room code</span>
+        </button>
+        <span class="sg-cell sg-mark sg-x" aria-hidden="true">✕</span>
+        <form class="sg-cell sg-join" id="sttt-join" autocomplete="off">
+          <span class="sg-name">Join a room</span>
+          <span class="sg-joinrow">
+            <input id="sttt-code-in" class="code-input" placeholder="CODE" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code" />
+            <button class="btn qj-go" type="submit" aria-label="Join">→</button>
+          </span>
+        </form>
+      </div>
+
+      <!-- Sous le plateau, comme sur le menu du site: le plateau ne porte que des facons de
+           jouer, et la regle du jeu n'en est pas une. -->
+      <footer class="menu-foot sttt-foot">
+        <button class="link-btn" type="button" id="sttt-how" aria-expanded="false">How to play</button>
+      </footer>
+
+      <div class="sttt-how" id="sttt-howto" hidden>
+        <p><b>Nine small boards.</b> Win three squares in a row to take a small board, and three small boards in a row to win the game.</p>
+        <p><b>The one rule that makes it a game:</b> the square you play sends your opponent to the matching board. Play the top-right square of any board and they must answer in the top-right board.</p>
+        <p>Sent to a board that is completely full? Then you may play anywhere. A board that has already been won still has squares in it, and they still count for sending — so it is never truly out of the game.</p>
+      </div>
+
+      </div>
+    </section>
+
+    <section id="sttt-game" class="screen sttt-screen">
+      <div class="sttt-wrap">
+        <div class="sttt-hud">
+          <span class="sttt-who" id="sttt-p0"></span>
+          <span class="sttt-status" id="sttt-status"></span>
+          <span class="sttt-who" id="sttt-p1"></span>
+        </div>
+        <div class="sttt-board" id="sttt-board" role="group" aria-label="Super Tic-Tac-Toe board"></div>
+        <div class="sttt-bar">
+          <button class="btn" id="sttt-undo" type="button">Undo</button>
+          <button class="btn" id="sttt-again" type="button">New game</button>
+          <button class="btn" id="sttt-quit" type="button">Leave</button>
+          <span class="sttt-code" id="sttt-code" hidden></span>
+        </div>
+      </div>
+    </section>
+
+    <div id="toast" class="toast"></div>
+    <div class="version">v3.2</div>
+  </main>
+  <button class="music-fab" id="music-btn" title="Music" aria-label="Music on or off" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="16.5" cy="16" r="2.6"/><line class="mf-slash mf-slash-halo" x1="3.5" y1="3.5" x2="20.5" y2="20.5"/><line class="mf-slash" x1="3.5" y1="3.5" x2="20.5" y2="20.5"/></svg></button>
+
+  <script src="../bg.js"></script>
+  <script src="../net.js"></script>
+  <script src="../sfx.js"></script>
+  <!-- Sa propre musique de menu. Le chemin est relatif a CETTE page: sans lui, le defaut
+       de music.js tombe dans supertictactoe/assets/ et le generateur prend la releve
+       sans rien dire -- c'est ce qui se passait ici depuis le debut. -->
+  <script src="../music.js" data-track="../assets/superttt_theme.mp3"></script>
+  <script src="../sttt/rules.js"></script>
+  <script src="../sttt/ai.js"></script>
+  <script>
+    // Le strict necessaire que l'autre jeu fournit normalement. Cette page ne charge PAS app.js:
+    // il monterait tout le quoridor -- son moteur, ses lecons, ses ecrans -- pour quatre fonctions
+    // de quelques lignes. Elles sont donc ici, et elles lisent le meme stockage que le site, de
+    // sorte que le nom, le theme et les reglages de son sont les memes des deux cotes.
+    (function () {
+      var $ = function (s) { return document.querySelector(s); };
+      var LOOK = {};
+      try { LOOK = JSON.parse(localStorage.getItem('detour_look') || '{}') || {}; } catch (e) {}
+      var sonOn = LOOK.sfx !== 'off' && LOOK.sound !== 'off';
+      var musOn = LOOK.music !== 'off' && LOOK.sound !== 'off';
+
+      // Les ecrans de musique du site: ici il n'y a que le menu du jeu.
+      function musicScreen(id) { return id === 'sttt-menu'; }
+      function showScreen(id) {
+        var l = document.querySelectorAll('.screen');
+        for (var i = 0; i < l.length; i++) l[i].classList.toggle('is-active', l[i].id === id);
+        if (window.Music) musicScreen(id) ? window.Music.start() : window.Music.stop();
+        paintMusic();
+      }
+      var toastT;
+      function toast(msg) {
+        var t = $('#toast'); if (!t) return;
+        t.textContent = msg; t.classList.add('show');
+        clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('show'); }, 1600);
+      }
+      function randToken(n) {
+        var A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s = '';
+        for (var i = 0; i < n; i++) s += A[(Math.random() * A.length) | 0];
+        return s;
+      }
+      function myName() {
+        var n; try { n = localStorage.getItem('detour_name'); } catch (e) {}
+        if (!n) { n = 'Player-' + randToken(4); try { localStorage.setItem('detour_name', n); } catch (e) {} }
+        return String(n).slice(0, 16);
+      }
+      function sfx(name) { try { if (window.Sfx && sonOn) window.Sfx.play(name); } catch (e) {} }
+
+      function paintMusic() {
+        var b = $('#music-btn'); if (!b) return;
+        var on = musOn && musicScreen(($('.screen.is-active') || {}).id);
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        b.title = on ? 'Music on' : 'Music off';
+      }
+      function toggleMusic() {
+        musOn = !musOn;
+        try {
+          var L = JSON.parse(localStorage.getItem('detour_look') || '{}') || {};
+          L.music = musOn ? 'on' : 'off';
+          localStorage.setItem('detour_look', JSON.stringify(L));
+        } catch (e) {}
+        if (window.Music) { window.Music.setEnabled(musOn); musOn && musicScreen(($('.screen.is-active') || {}).id) ? (window.Music.start(), window.Music.retry()) : window.Music.stop(); }
+        paintMusic();
+        toast(musOn ? 'Music on' : 'Music off');
+      }
+
+      window.Detour = { showScreen: showScreen, toast: toast, myName: myName, sfx: sfx };
+
+      document.addEventListener('DOMContentLoaded', function () {
+        if (window.Sfx) window.Sfx.setEnabled(sonOn);
+        if (window.Music) window.Music.setEnabled(musOn);
+        var b = $('#music-btn'); if (b) b.addEventListener('click', toggleMusic);
+        paintMusic();
+        // Le navigateur refuse le son tant que rien n'a ete touche: on retente au premier geste.
+        var go = function () {
+          window.removeEventListener('pointerdown', go); window.removeEventListener('keydown', go);
+          if (window.Music && musOn && musicScreen(($('.screen.is-active') || {}).id)) { window.Music.start(); window.Music.retry(); }
+        };
+        window.addEventListener('pointerdown', go, { passive: true });
+        window.addEventListener('keydown', go, { passive: true });
+      });
+    })();
+  </script>
+  <script src="../sttt/ui.js"></script>
+</body>
+</html>

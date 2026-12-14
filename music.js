@@ -6,6 +6,11 @@
 // unlock, the stop when you start a game) unchanged. Nothing detects it but an attempted
 // load, because a HEAD request is not available from file:// either.
 //
+// A page that wants its own track says so on the tag: <script src="music.js"
+// data-track="...">. That path is relative to the PAGE, not to this file, which is why a
+// page in a sub-folder has to give one — the default resolved under the sub-folder and
+// silently fell back to the generator.
+//
 // The generative side is deliberately slow and unshaped: chords that swap every eight bars
 // and a sparse bell line over a pentatonic, so there is nothing to catch the ear and no
 // loop point to notice. It sits well under the sound effects and ducks out the moment a
@@ -16,7 +21,8 @@
 (function () {
   'use strict';
 
-  const TRACK = 'assets/menu.mp3';   // supply this and it is used instead of the generator
+  const TAG = document.currentScript;
+  const TRACK = (TAG && TAG.dataset && TAG.dataset.track) || 'assets/menu.mp3';
 
   const AC = window.AudioContext || window.webkitAudioContext;
   let ctx = null, bus = null, enabled = true, playing = false;
@@ -188,5 +194,5 @@
     if (!enabled) stop();
   }
 
-  window.Music = { start, stop, retry, setEnabled, usingFile: () => !!el && !elFailed };
+  window.Music = { start, stop, retry, setEnabled, usingFile: () => !!el && !elFailed, track: () => TRACK };
 })();

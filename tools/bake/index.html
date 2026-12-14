@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="utf-8" /><title>cuisson du ciel</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style></head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// Rejoue un Shadertoy a plusieurs passes, hors ligne, pour en tirer un film.
+//
+// Shadertoy donne a chaque passe les memes variables (iResolution, iTime, iChannel0..3) et les
+// appelle dans l'ordre Buffer A, B, C, D, puis Image. Le Buffer A se relit lui-meme d'une image
+// sur l'autre, donc il lui en faut deux, ecrites a tour de role.
+//
+// L'horloge est FAUSSE: l'image 37 se voit dire "tu es a 1,54 seconde" au lieu de courir apres
+// un chronometre. Une image lente coute du temps, pas de la qualite, et deux cuissons du meme
+// shader donnent exactement le meme film.
+const P = new URLSearchParams(location.search);
+const W = +(P.get('w') || 1024), H = +(P.get('h') || 1024);
+const SRC = P.get('src') || '/contour/assets/blackhole';
+const EXT = P.get('ext') || '.txt';
+const cv = document.getElementById('c');
+cv.width = W; cv.height = H; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+const gl = cv.getContext('webgl2', { antialias:false, preserveDrawingBuffer:true, alpha:false });
+if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('pas de cible flottante');
+// Une texture 32 bits flottants filtree en lineaire n'est PAS garantie: sans cette extension la
+// texture est jugee incomplete et toute lecture renvoie du noir, sans la moindre erreur. Le
+// demi-flottant, lui, est filtrable d'office en WebGL2.
+const LIN32 = !!gl.getExtension('OES_texture_float_linear');
+const FORMAT = LIN32 ? gl.RGBA32F : gl.RGBA16F;
+const TYPE = LIN32 ? gl.FLOAT : gl.HALF_FLOAT;
+
+const VS = `#version 300 es
+void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p*2.0-1.0,0.0,1.0); }`;
+const ENTETE = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform vec3 iResolution; uniform float iTime; uniform float iTimeDelta; uniform int iFrame;
+uniform vec4 iMouse; uniform vec4 iDate; uniform float iSampleRate;
+uniform vec3 iChannelResolution[4];
+uniform sampler2D iChannel0, iChannel1, iChannel2, iChannel3;
+out vec4 sortiePasse;
+`;
+const PIED = `
+void main(){ sortiePasse = vec4(0.0,0.0,0.0,1.0); mainImage(sortiePasse, gl_FragCoord.xy); }
+`;
+function compile(type, src, nom) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(nom + '\n' + gl.getShaderInfoLog(s));
+  return s;
+}
+function programme(src, nom) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, VS, nom + ' (sommets)'));
+  gl.attachShader(p, compile(gl.FRAGMENT_SHADER, ENTETE + src + PIED, nom));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(nom + ' lien: ' + gl.getProgramInfoLog(p));
+  return p;
+}
+function cible(w, h) {
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, FORMAT, w, h, 0, gl.RGBA, TYPE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const f = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  const st = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  if (st !== gl.FRAMEBUFFER_COMPLETE) throw new Error('cible incomplete: 0x' + st.toString(16));
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return { t, f, w, h };
+}
+function charge(url) {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);        // Shadertoy retourne ses images
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      res({ t, w: im.naturalWidth, h: im.naturalHeight });
+    };
+    im.onerror = () => rej(new Error('image introuvable: ' + url));
+    im.src = url;
+  });
+}
+
+const T = {}, B = {}, PR = {};
+let compteur = 0, ping = 0;
+
+window.__pret = (async () => {
+  for (const nom of ['BufferA', 'BufferB', 'BufferC', 'BufferD', 'Image']) {
+    const r = await fetch(SRC + '/' + nom + EXT + '?v=' + Date.now());
+    if (!r.ok) throw new Error('passe absente: ' + nom);
+    PR[nom] = programme(await r.text(), nom);
+  }
+  T.bruit = await charge('tex/' + (P.get('t0') || 'bruit256.png'));
+  T.teinte = await charge('tex/' + (P.get('t1') || 'neutre.png'));
+  B.A = [cible(W, H), cible(W, H)];
+  B.B = cible(W, H); B.C = cible(W, H); B.D = cible(W, H);
+  gl.viewport(0, 0, W, H);
+  return 'pret ' + W + 'x' + H + (LIN32 ? ' (32f)' : ' (16f)');
+})().catch(e => 'ERREUR ' + e.message);
+
+// `tuiles` decoupe le dessin en bandes. Une passe trop longue se fait tuer par le pilote au
+// bout de quelques secondes -- sans erreur, la cible reste simplement noire. La floraison de ce
+// shader lit plus d'un millier de fois la texture PAR PIXEL: a 1024 de cote, cela fait plus d'un
+// milliard de lectures pour un seul dessin, et c'est exactement ce qui arrivait.
+function passe(nom, sortie, canaux, temps, tuiles) {
+  const p = PR[nom];
+  gl.useProgram(p);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, sortie ? sortie.f : null);
+  gl.viewport(0, 0, W, H);
+  gl.uniform3f(gl.getUniformLocation(p, 'iResolution'), W, H, 1);
+  gl.uniform1f(gl.getUniformLocation(p, 'iTime'), temps);
+  gl.uniform1f(gl.getUniformLocation(p, 'iTimeDelta'), 1 / 60);
+  gl.uniform1i(gl.getUniformLocation(p, 'iFrame'), compteur);
+  gl.uniform4f(gl.getUniformLocation(p, 'iMouse'), 0, 0, 0, 0);
+  const res = [];
+  for (let i = 0; i < 4; i++) {
+    const c = canaux[i];
+    gl.activeTexture(gl.TEXTURE0 + i);
+    gl.bindTexture(gl.TEXTURE_2D, c ? c.t : null);
+    gl.uniform1i(gl.getUniformLocation(p, 'iChannel' + i), i);
+    res.push(c ? (c.w || W) : W, c ? (c.h || H) : H, 1);
+  }
+  const l = gl.getUniformLocation(p, 'iChannelResolution');
+  if (l) gl.uniform3fv(l, new Float32Array(res));
+  const n = Math.max(1, tuiles | 0);
+  if (n === 1) { gl.drawArrays(gl.TRIANGLES, 0, 3); return; }
+  gl.enable(gl.SCISSOR_TEST);
+  const haut = Math.ceil(H / n);
+  for (let i = 0; i < n; i++) {
+    gl.scissor(0, i * haut, W, Math.min(haut, H - i * haut));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.flush();
+  }
+  gl.disable(gl.SCISSOR_TEST);
+}
+
+// Une image finie. `accumulations` relance la passe principale sur le MEME instant: le shader
+// accumule du bruit tire au hasard, donc dix passages valent dix fois moins de grain, sans le
+// trainage que donne l'accumulation d'un instant sur l'autre.
+window.__image = async (temps, accumulations, tuiles) => {
+  const n = accumulations || 1;
+  const tu = tuiles || Math.max(1, Math.round(W / 256));
+  // Ce shader tire son hasard de iTime SEUL. Rejoue vingt fois au meme instant, il refait
+  // vingt fois le meme tirage et n'affine rien. On decale donc l'instant d'un cheveu entre
+  // deux passages: assez pour changer le tirage, trop peu pour que le disque ait tourne.
+  const pas = 0.002;
+  for (let k = 0; k < n; k++) {
+    passe('BufferA', B.A[1 - ping], [T.bruit, T.teinte, B.A[ping], null], temps + k * pas, tu);
+    ping = 1 - ping;
+    compteur++;
+  }
+  const A = B.A[ping];
+  passe('BufferB', B.B, [A, null, null, null], temps, tu * 4);
+  passe('BufferC', B.C, [B.B, null, null, null], temps, tu);
+  passe('BufferD', B.D, [B.C, null, null, null], temps, tu);
+  passe('Image', null, [A, null, null, B.D], temps, tu);
+  const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  for (let i = 0; i < 20000; i++) {
+    const r = gl.clientWaitSync(sync, 0, 0);
+    if (r === gl.ALREADY_SIGNALED || r === gl.CONDITION_SATISFIED) break;
+    await new Promise(res => setTimeout(res, 2));
+  }
+  gl.deleteSync(sync);
+  // Ce qui est VRAIMENT sur la toile, pas ce qu'on croit y avoir mis.
+  const q = new Uint8Array(W * H * 4);
+  gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, q);
+  let mx = 0, sm = 0;
+  for (let i = 0; i < q.length; i += 4) { const v = Math.max(q[i], q[i+1], q[i+2]); if (v > mx) mx = v; sm += v; }
+  return { temps, passes: compteur, toile_max: mx, toile_moy: +(sm / (W * H)).toFixed(2) };
+};
+// Regarder un tampon tel quel, multiplie, sans passer par la passe Image: quand rien ne sort,
+// c'est la seule facon de savoir a quel etage ca s'arrete.
+const SRC_BRUT = `
+uniform float uGain;
+void mainImage(out vec4 o, in vec2 f) {
+  vec3 c = texture(iChannel0, f / iResolution.xy).rgb * uGain;
+  o = vec4(pow(max(c, 0.0), vec3(1.0/2.2)), 1.0);
+}`;
+let PBRUT = null;
+window.__brut = (nom, gain) => {
+  if (!PBRUT) PBRUT = programme(SRC_BRUT, 'brut');
+  const c = nom === 'A' ? B.A[ping] : B[nom];
+  gl.useProgram(PBRUT);
+  gl.uniform1f(gl.getUniformLocation(PBRUT, 'uGain'), gain);
+  PR.__brut = PBRUT;
+  passe('__brut', null, [c, null, null, null], 0);
+  gl.useProgram(PBRUT);
+  gl.uniform1f(gl.getUniformLocation(PBRUT, 'uGain'), gain);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  const cote = 512, q = new Uint8Array(cote * cote * 4);
+  gl.readPixels((W - cote) >> 1, (H - cote) >> 1, cote, cote, gl.RGBA, gl.UNSIGNED_BYTE, q);
+  let mx = 0; for (let i = 0; i < q.length; i += 4) mx = Math.max(mx, q[i], q[i+1], q[i+2]);
+  return { nom, gain, centre_max: mx };
+};
+window.__essai = () => {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, B.A[0].f);
+  gl.viewport(0, 0, W, H);
+  gl.clearColor(0.25, 0.5, 0.75, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  const px = new Float32Array(16);
+  gl.readPixels(0, 0, 2, 2, gl.RGBA, gl.FLOAT, px);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return { efface: [px[0], px[1], px[2]], erreur: gl.getError() };
+};
+window.__sonde = nom => {
+  const c = nom === 'A' ? B.A[ping] : B[nom];
+  gl.bindFramebuffer(gl.FRAMEBUFFER, c.f);
+  const px = new Float32Array(c.w * c.h * 4);
+  gl.readPixels(0, 0, c.w, c.h, gl.RGBA, gl.FLOAT, px);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  let mx = 0, sm = 0, pas_fini = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    const v = Math.max(px[i], px[i + 1], px[i + 2]);
+    if (!isFinite(v)) { pas_fini++; continue; }
+    if (v > mx) mx = v;
+    sm += v;
+  }
+  return { nom, max: +mx.toPrecision(4), moy: +(sm / (c.w * c.h)).toPrecision(4), pas_fini };
+};
+window.__vide = () => {
+  for (const c of [B.A[0], B.A[1], B.B, B.C, B.D]) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, c.f);
+    gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  compteur = 0;
+  return 'vide';
+};
+</script>
+</body></html>

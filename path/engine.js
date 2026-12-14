@@ -487,6 +487,16 @@
                       // dist/2. Any other value makes the engine think plain racing creates
                       // ground out of nothing, which is what drives the even-odd wobble.
     prog: 0,          // row progress: tuned to zero — the path length already says this
+    near: 0,          // Murs proches d'un pion: un mur colle au pion adverse est un mur presque
+                      // depense -- il sera derriere lui dans deux coups et ne travaillera plus.
+                      // Mesure sur 179 positions ou Path et un arbitre exterieur veulent tous
+                      // deux un mur mais pas le meme: A ALLONGEMENT EGAL l'arbitre pose le sien
+                      // plus loin du pion adverse 65 fois contre 18 (p < 0,0001), et un mur de
+                      // Path colle au pion concede 0,099 de probabilite de gain contre 0,045
+                      // pour un mur eloigne. L'evaluation, elle, donne EXACTEMENT le meme score
+                      // aux deux murs dans 88 de ces 179 cas: elle ne les distingue pas du tout.
+                      // A ZERO tant que ce n'est pas valide sur des positions qui n'ont pas servi
+                      // a le regler -- le banc le monte, le jeu ne le voit pas.
     phase: 0,         // path advantage scaled by how spent the wall supply is. The outcome
                       // regression loved this term; match play rejected it at 25-31%, which is
                       // the whole reason playing weights are tuned by playing.
@@ -563,6 +573,28 @@
     return true;
   }
 
+  // Poids d'un mur selon sa distance au pion: 1 au contact, 0 a quatre pas. La difference entre
+  // "pres de MON pion" (leurs murs, bientot derriere moi) et "pres du LEUR" (les miens, bientot
+  // derriere eux) est ce que l'evaluation ne voyait pas.
+  function murProches(pos, me, opp) {
+    const { cols, JW, JN } = pos;
+    const rMe = (pos.pawn[me] / cols) | 0, cMe = pos.pawn[me] - rMe * cols;
+    const rOp = (pos.pawn[opp] / cols) | 0, cOp = pos.pawn[opp] - rOp * cols;
+    let aMe = 0, aOp = 0;
+    for (let o = 0; o < 2; o++) {
+      const w = pos.wall[o];
+      for (let j = 0; j < JN; j++) {
+        if (!w[j]) continue;
+        const jr = (j / JW) | 0, jc = j - jr * JW;
+        let d = Math.abs(jr - rMe) + Math.abs(jc - cMe);
+        if (d <= 4) aMe += 5 - d;
+        d = Math.abs(jr - rOp) + Math.abs(jc - cOp);
+        if (d <= 4) aOp += 5 - d;
+      }
+    }
+    return (aMe - aOp) / 4;
+  }
+
   function evaluate(pos) {
     const me = pos.turn, opp = 1 - me;
     const dme = pathLen(pos, me), dopp = pathLen(pos, opp);
@@ -612,6 +644,13 @@
     const rme = (pos.pawn[me] / pos.cols) | 0, ropp = (pos.pawn[opp] / pos.cols) | 0;
     const pme = Math.abs(rme - pos.goalRow[me]), popp = Math.abs(ropp - pos.goalRow[opp]);
     s += W.prog * (popp - pme);
+    // Les murs depenses. Le terme DOIT etre symetrique: la recherche est un negamax, donc
+    // l'evaluation vue d'en face doit etre l'opposee. Ne penaliser que mes murs proches de leur
+    // pion -- la seule moitie que la mesure ait etablie -- rendrait eval(moi) + eval(eux) non nul
+    // et la recherche se contredirait d'un demi-coup a l'autre. On compte donc les deux cotes.
+    // Le parcours des 128 jonctions ne se fait que si le terme est arme: a zero, le cout est un
+    // test par evaluation.
+    if (W.near) s += W.near * murProches(pos, me, opp);
     return s;
   }
 

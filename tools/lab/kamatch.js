@@ -30,6 +30,30 @@ const A = L.loadEngine(process.env.ENGINE || undefined,
   process.env.WEIGHTS ? { weights: process.env.WEIGHTS === '0' ? false : process.env.WEIGHTS } : undefined);
 const E = A.Engine, R = A.Rules;
 
+// Le livre d'ouvertures, comme dans le jeu: BOOK=1 pour que Path le consulte avant de chercher.
+// Sans ca le banc mesure un Path qui rejoue l'ouverture de zero, c'est-a-dire pas celui qui est
+// livre.
+let LIVRE = null;
+if (process.env.BOOK === '1') {
+  try {
+    const g = {}; new Function('window', require('fs').readFileSync(require('path').join(__dirname, '../../path/bookplay.js'), 'utf8'))(g);
+    LIVRE = g.OpeningPlay || null;
+  } catch (e) { LIVRE = null; }
+  console.log('livre: ' + (LIVRE ? Object.keys(LIVRE).length + ' positions' : 'ABSENT'));
+}
+function coupDuLivre(pos, s) {
+  if (!LIVRE) return null;
+  const l = LIVRE[pos.hashLo + ':' + pos.hashHi];
+  if (!l || !l.length) return null;
+  let a = null;
+  try { a = E.toAction(pos, l[0]); } catch (e) { return null; }
+  if (!a) return null;
+  const ok = a.type === 'wall'
+    ? R.canPlaceWall(s, s.turn, a.orient, a.r, a.c)
+    : R.legalMoves(s, s.turn).some(m => m.r === a.to.r && m.c === a.to.c);
+  return ok ? a : null;
+}
+
 function legalFor(s, a) {
   if (a.type === 'move') return R.legalMoves(s, s.turn).some(m => m.r === a.to.r && m.c === a.to.c);
   return R.canPlaceWall(s, s.turn, a.orient, a.r, a.c);
@@ -51,6 +75,8 @@ async function playOne(snap, ouverture, pathFirst) {
       const pathToMove = (s.turn === first) === pathFirst;
       if (pathToMove) {
         const pos = E.fromRules(s);
+      const bk = coupDuLivre(pos, s);
+      if (bk) { K.push(bk); L.applyAction(R, s, bk); continue; }
         const r = E.analyse(pos, { budgetMs: 1e9, maxNodes: NODES });
         const a = E.toAction(pos, r.best);
         K.push(a);
@@ -70,6 +96,7 @@ async function playOne(snap, ouverture, pathFirst) {
 (async () => {
   let pathWins = 0, kaWins = 0, draws = 0, unfinished = 0, plies = 0, games = 0;
   const pairScores = [];
+  let abandonnees = 0;
   const t0 = Date.now();
   for (let p = FROM; p < (TO === null ? PAIRS : TO); p++) {
     const rnd = L.rng(SEED * 7919 + p);
@@ -79,7 +106,12 @@ async function playOne(snap, ouverture, pathFirst) {
     const snap = R.serState(base);
     let sc = 0;
     for (const pathFirst of [true, false]) {
-      const g = await playOne(snap, ouverture, pathFirst);
+      // Une partie qui echoue est une partie perdue, pas un shard perdu. Avant, la moindre
+      // coupure remontait jusqu'au catch final: le processus s'arretait et les parties deja
+      // jouees etaient jetees avec lui -- un shard est mort a 2-2 apres dix paires.
+      let g;
+      try { g = await playOne(snap, ouverture, pathFirst); }
+      catch (e) { abandonnees++; process.stderr.write(`\n  partie abandonnee: ${e.message}\n`); continue; }
       games++; plies += g.plies;
       if (g.win === true) { pathWins++; sc += 1; }
       else if (g.win === false) kaWins++;
@@ -98,5 +130,6 @@ async function playOne(snap, ouverture, pathFirst) {
   console.log(`  Path ${pathWins} - Ka ${kaWins}${draws ? ' - nulles ' + draws : ''}${unfinished ? ' - inachevees ' + unfinished : ''} sur ${games}`);
   console.log(`  Path marque ${(score * 100).toFixed(1)}% +/- ${D.band(r).toFixed(1)}   ${D.elo(score).toFixed(0)} Elo   (nulles et inachevees pour une demie)`);
   if (unfinished) console.log(`  sur les ${terminees} parties TERMINEES: ${(scoreTerminees * 100).toFixed(1)}%   ${D.elo(scoreTerminees).toFixed(0)} Elo`);
+  if (abandonnees) console.log(`  ${abandonnees} parties abandonnees (coupures), non comptees`);
   console.log(`  ${(plies / Math.max(1, games)).toFixed(0)} coups par partie, ${((Date.now() - t0) / 60000).toFixed(1)} min`);
 })().catch(e => { console.log('ERREUR', e.message); process.exit(1); });

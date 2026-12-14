@@ -65,7 +65,10 @@ class Ka {
         res(true);
       });
       ws.on('message', (d) => this.onMessage(String(d)));
-      ws.on('close', () => { if (this.pending) { this.pending.rej(new Error('connexion fermee')); this.pending = null; } });
+      // Un ping regulier: une connexion muette pendant que Path reflechit une seconde et demie
+      // se faisait fermer par le serveur, et il fallait alors rejouer toute la partie.
+      this.ping = setInterval(() => { try { ws.ping(); } catch (e) {} }, 20000);
+      ws.on('close', () => { clearInterval(this.ping); if (this.pending) { this.pending.rej(new Error('connexion fermee')); this.pending = null; } });
     });
     return this.ready;
   }
@@ -108,7 +111,9 @@ class Ka {
     });
   }
   async bestMove(timeoutMs, essais) {
-    const max = essais == null ? 3 : essais;
+    // Six tentatives, pas trois. Leur serveur coupe souvent, et chaque abandon jetait la
+    // partie en cours -- donc tout le travail deja fait sur ce shard.
+    const max = essais == null ? 6 : essais;
     for (let n = 0; ; n++) {
       try {
         await this.connect();
@@ -124,11 +129,12 @@ class Ka {
   // Repartir d'une connexion neuve en rejouant toute la partie: c'est la seule facon de retrouver
   // l'etat, puisque `makemove` ajoute et que rien ne reinitialise.
   rouvrir() {
+    clearInterval(this.ping);
     try { if (this.ws) this.ws.close(); } catch (e) {}
     this.ws = null; this.ready = null; this.pending = null; this.refus = null;
     this.aJouer = this.histoire.slice();
   }
-  close() { if (this.ws) this.ws.close(); }
+  close() { clearInterval(this.ping); if (this.ws) this.ws.close(); }
 }
 
 module.exports = { Ka, nameAction, parseMove, sq, wallSq };
